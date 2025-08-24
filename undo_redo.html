@@ -1109,3 +1109,1547 @@
                 return `Patches: ${patches}/${this.seq.length}`;
             }
         }
+
+        // 9) Edit Script (RLE圧縮)
+        function rleEncode(img) {
+            const a = img.data;
+            const out = [];
+
+            for (let i = 0; i < a.length; i += 4) {
+                let j = i, count = 1;
+                while (j + 4 < a.length &&
+                    a[j] === a[j + 4] && a[j + 1] === a[j + 5] &&
+                    a[j + 2] === a[j + 6] && a[j + 3] === a[j + 7]) {
+                    j += 4;
+                    count++;
+                }
+                out.push([a[i], a[i + 1], a[i + 2], a[i + 3], count]);
+                i = j;
+            }
+
+            return out;
+        }
+
+        function rleDecode(rle, w, h) {
+            const a = new Uint8ClampedArray(w * h * 4);
+            let p = 0;
+
+            for (const [r, g, b, al, c] of rle) {
+                for (let k = 0; k < c; k++) {
+                    a[p++] = r;
+                    a[p++] = g;
+                    a[p++] = b;
+                    a[p++] = al;
+                }
+            }
+
+            return new ImageData(a, w, h);
+        }
+
+        class HistoryEditScript {
+            constructor() {
+                this.seq = [];
+                this.redo = [];
+            }
+
+            do(op) {
+                if (op.kind === 'stroke' || op.kind === 'erase') {
+                    const r = bboxOfPoints(op.points, op.size || 20);
+                    const before = ctx.getImageData(r.x, r.y, r.w, r.h);
+                    this.seq.push({
+                        kind: 'rle',
+                        rect: r,
+                        before: rleEncode(before),
+                        op
+                    });
+                } else {
+                    this.seq.push({ kind: 'op', op });
+                }
+
+                this.redo.length = 0;
+                repaintFromSequence(this.seq.map(x => x.op));
+            }
+
+            undo() {
+                if (!this.seq.length) return;
+                const it = this.seq.pop();
+                this.redo.push(it);
+
+                if (it.kind === 'rle') {
+                    const img = rleDecode(it.before, it.rect.w, it.rect.h);
+                    ctx.putImageData(img, it.rect.x, it.rect.y);
+                } else {
+                    repaintFromSequence(this.seq.map(x => x.op));
+                }
+            }
+
+            redo() {
+                if (!this.redo.length) return;
+                const it = this.redo.pop();
+                this.seq.push(it);
+                repaintFromSequence(this.seq.map(x => x.op));
+            }
+
+            getStats() {
+                const compressed = this.seq.filter(x => x.kind === 'rle').length;
+                return `RLE: ${compressed}/${this.seq.length}`;
+            }
+        }
+
+        // 10) 版管理レイヤー
+        class HistoryVersionedLayers {
+            constructor() {
+                this.paintOps = [];
+                this.bgOps = [];
+                this.redoPaint = [];
+                this.redoBg = [];
+            }
+
+            do(op) {
+                if (op.kind === 'bg') {
+                    this.bgOps.push(op);
+                    this.redoBg.length = 0;
+                } else {
+                    this.paintOps.push(op);
+                    this.redoPaint.length = 0;
+                }
+                repaintFromSequence(this.bgOps.concat(this.paintOps));
+            }
+
+            undo() {
+                const lastPaint = this.paintOps[this.paintOps.length - 1];
+                const lastBg = this.bgOps[this.bgOps.length - 1];
+
+                const which = (lastPaint && (!lastBg || lastPaint.id > lastBg.id)) ? 'paint' : 'bg';
+
+                if (which === 'paint' && this.paintOps.length) {
+                    this.redoPaint.push(this.paintOps.pop());
+                } else if (this.bgOps.length) {
+                    this.redoBg.push(this.bgOps.pop());
+                }
+
+                repaintFromSequence(this.bgOps.concat(this.paintOps));
+            }
+
+            redo() {
+                const p = this.redoPaint[this.redoPaint.length - 1];
+                const b = this.redoBg[this.redoBg.length - 1];
+
+                const which = (!b || (p && p.id > b.id)) ? 'paint' : 'bg';
+
+                if (which === 'paint' && this.redoPaint.length) {
+                    this.paintOps.push(this.redoPaint.pop());
+                } else if (this.redoBg.length) {
+                    this.bgOps.push(this.redoBg.pop());
+                }
+
+                repaintFromSequence(this.bgOps.concat(this.paintOps));
+            }
+
+            getStats() {
+                return `Paint: ${this.paintOps.length}, BG: ${this.bgOps.length}`;
+            }
+        }
+
+        // 11) Transaction (ネスト可能)
+        class HistoryTxn {
+            constructor() {
+                this.seq = [];
+                this.redo = [];
+                this.stack = [];
+            }
+
+            begin() {
+                this.stack.push([]);
+            }
+
+            end() {
+                const g = this.stack.pop();
+                if (!g || !g.length) return;
+                this.seq.push({ kind: 'group', ops: g });
+                this.redo.length = 0;
+                repaintFromSequence(this.flatten());
+            }
+
+            do(op) {
+                if (this.stack.length) {
+                    this.stack[this.stack.length - 1].push(op);
+                    repaintFromSequence(this.flatten().concat(this.stack.flat(2)));
+                } else {
+                    this.seq.push({ kind: 'op', op });
+                    this.redo.length = 0;
+                    repaintFromSequence(this.flatten());
+                }
+            }
+
+            undo() {
+                if (!this.seq.length) return;
+                this.redo.push(this.seq.pop());
+                repaintFromSequence(this.flatten());
+            }
+
+            redo() {
+                if (!this.redo.length) return;
+                this.seq.push(this.redo.pop());
+                repaintFromSequence(this.flatten());
+            }
+
+            flatten() {
+                const out = [];
+                for (const it of this.seq) {
+                    if (it.kind === 'op') {
+                        out.push(it.op);
+                    } else if (it.kind === 'group') {
+                        for (const o of it.ops) out.push(o);
+                    }
+                }
+                return out;
+            }
+
+            getStats() {
+                const groups = this.seq.filter(x => x.kind === 'group').length;
+                return `Groups: ${groups}, Active: ${this.stack.length > 0}`;
+            }
+        }
+
+        // 12) Bookmark/Landmark
+        class HistoryBookmark extends HistoryStack {
+            constructor() {
+                super();
+                this.marks = [];
+            }
+
+            mark(name = null) {
+                const markName = name || `Mark ${this.marks.length + 1}`;
+                this.marks.push({
+                    name: markName,
+                    index: this.undoStack.length,
+                    timestamp: Date.now()
+                });
+                updateBookmarkList();
+            }
+
+            gotoMark(idx) {
+                if (idx < 0 || idx >= this.marks.length) return;
+                const targetIndex = this.marks[idx].index;
+
+                while (this.undoStack.length > targetIndex) {
+                    this.redoStack.push(this.undoStack.pop());
+                }
+                while (this.undoStack.length < targetIndex && this.redoStack.length) {
+                    this.undoStack.push(this.redoStack.pop());
+                }
+
+                repaintFromSequence(this.undoStack);
+            }
+
+            getStats() {
+                return `${super.getStats()}, Marks: ${this.marks.length}`;
+            }
+        }
+
+        // 13) Selective Undo
+        class HistorySelective {
+            constructor() {
+                this.seq = [];
+                this.redo = [];
+            }
+
+            do(op) {
+                this.seq.push(op);
+                this.redo.length = 0;
+                repaintFromSequence(this.seq);
+            }
+
+            undo() {
+                if (!this.seq.length) return;
+                this.redo.push(this.seq.pop());
+                repaintFromSequence(this.seq);
+            }
+
+            undoSelect(pred) {
+                for (let i = this.seq.length - 1; i >= 0; i--) {
+                    if (pred(this.seq[i])) {
+                        const [x] = this.seq.splice(i, 1);
+                        this.redo.push(x);
+                        break;
+                    }
+                }
+                repaintFromSequence(this.seq);
+            }
+
+            undoLastStroke() {
+                this.undoSelect(op => op.kind === 'stroke');
+            }
+
+            redo() {
+                if (!this.redo.length) return;
+                this.seq.push(this.redo.pop());
+                repaintFromSequence(this.seq);
+            }
+
+            getStats() {
+                return `Ops: ${this.seq.length}, Selective redo: ${this.redo.length}`;
+            }
+        }
+
+        // 14) Ring Buffer (容量制限)
+        class HistoryRing {
+            constructor(max = 200) {
+                this.seq = [];
+                this.redo = [];
+                this.max = max;
+            }
+
+            do(op) {
+                if (this.seq.length >= this.max) {
+                    this.seq.shift();
+                }
+                this.seq.push(op);
+                this.redo.length = 0;
+                repaintFromSequence(this.seq);
+            }
+
+            undo() {
+                if (!this.seq.length) return;
+                this.redo.push(this.seq.pop());
+                repaintFromSequence(this.seq);
+            }
+
+            redo() {
+                if (!this.redo.length) return;
+                this.do(this.redo.pop());
+            }
+
+            getStats() {
+                return `Ring: ${this.seq.length}/${this.max}`;
+            }
+        }
+
+        // 15) Macro Recording
+        class HistoryMacro extends HistoryStack {
+            constructor() {
+                super();
+                this.recording = false;
+                this.buf = [];
+                this.macros = [];
+            }
+
+            startRecording() {
+                this.recording = true;
+                this.buf = [];
+                ui.macroStart.disabled = true;
+                ui.macroStop.disabled = false;
+                ui.modeInfo.textContent = '⏺️ マクロ記録中...';
+            }
+
+            stopRecording() {
+                this.recording = false;
+                if (this.buf.length > 0) {
+                    this.macros.push([...this.buf]);
+                }
+                ui.macroStart.disabled = false;
+                ui.macroStop.disabled = true;
+                ui.modeInfo.textContent = `マクロ記録完了 (${this.buf.length} ops)`;
+            }
+
+            play() {
+                if (this.macros.length === 0) return;
+                const lastMacro = this.macros[this.macros.length - 1];
+                for (const op of lastMacro) {
+                    super.do(op);
+                }
+                ui.modeInfo.textContent = `マクロ再生 (${lastMacro.length} ops)`;
+            }
+
+            do(op) {
+                if (this.recording) {
+                    this.buf.push(op);
+                }
+                super.do(op);
+            }
+
+            getStats() {
+                return `${super.getStats()}, Macros: ${this.macros.length}`;
+            }
+        }
+
+        // 16) Adaptive Checkpoint
+        class HistoryAdaptiveCP extends HistoryReplay {
+            constructor() {
+                super();
+                this.last = performance.now();
+            }
+
+            do(op) {
+                const now = performance.now();
+                const dt = now - this.last;
+
+                // 負荷に応じてチェックポイント間隔を動的調整
+                this.N = dt > 50 ? 5 : (dt > 20 ? 10 : 20);
+
+                super.do(op);
+                this.last = now;
+            }
+
+            getStats() {
+                return `${super.getStats()}, Interval: ${this.N}`;
+            }
+        }
+
+        // 17) Lazy Reapply
+        class HistoryLazyReplay {
+            constructor() {
+                this.seq = [];
+                this.redo = [];
+                this.coarse = true;
+            }
+
+            do(op) {
+                this.seq.push(op);
+                this.redo.length = 0;
+                this.repaint();
+            }
+
+            undo() {
+                if (!this.seq.length) return;
+                this.redo.push(this.seq.pop());
+                this.repaint();
+            }
+
+            redo() {
+                if (!this.redo.length) return;
+                this.seq.push(this.redo.pop());
+                this.repaint();
+            }
+
+            repaint() {
+                if (this.coarse) {
+                    // 粗い再生（高速）
+                    let curBg = bg;
+                    for (const o of this.seq) {
+                        if (o.kind === 'bg') curBg = { ...o.newBg };
+                    }
+                    clearCanvas(curBg);
+
+                    for (const o of this.seq) {
+                        if (o.kind === 'stroke') {
+                            // 点を間引いて描画
+                            const thin = {
+                                points: o.points.filter((_, i) => i % 2 === 0),
+                                size: o.size,
+                                color: o.color
+                            };
+                            strokeDraw(thin.points, thin.size, thin.color);
+                        }
+                    }
+                } else {
+                    repaintFromSequence(this.seq);
+                }
+            }
+
+            toggleDetail() {
+                this.coarse = !this.coarse;
+                this.repaint();
+            }
+
+            getStats() {
+                return `Ops: ${this.seq.length}, Mode: ${this.coarse ? 'Fast' : 'Full'}`;
+            }
+        }
+
+
+        // 18) Deterministic Replay
+        class HistoryDeterministic extends HistoryStack {
+            do(op) {
+                if (op.kind === 'stroke' && op.seed == null) {
+                    op.seed = (Math.random() * 1e9) | 0;
+                }
+                super.do(op);
+            }
+
+            getStats() {
+                const seeded = this.undoStack.filter(op => op.seed != null).length;
+                return `${super.getStats()}, Seeded: ${seeded}`;
+            }
+        }
+
+        // 19) 圧縮チェックポイント
+        class HistoryZipCP {
+            constructor() {
+                this.seq = [];
+                this.redo = [];
+                this.cp = [];
+                this.N = 12;
+            }
+
+            do(op) {
+                this.seq.push(op);
+                this.redo.length = 0;
+
+                if (this.seq.length % this.N === 0) {
+                    const url = cv.toDataURL('image/webp', 0.8);
+                    this.cp.push({ idx: this.seq.length, url });
+                }
+
+                repaintFromSequence(this.seq);
+            }
+
+            undo() {
+                if (!this.seq.length) return;
+                this.redo.push(this.seq.pop());
+                this.rebuild();
+            }
+
+            redo() {
+                if (!this.redo.length) return;
+                this.seq.push(this.redo.pop());
+                repaintFromSequence(this.seq);
+            }
+
+            rebuild() {
+                let used = null;
+                for (let i = this.cp.length - 1; i >= 0; i--) {
+                    if (this.cp[i].idx <= this.seq.length) {
+                        used = this.cp[i];
+                        break;
+                    }
+                }
+
+                if (used) {
+                    const img = new Image();
+                    img.onload = () => {
+                        ctx.drawImage(img, 0, 0);
+                        const remaining = this.seq.slice(used.idx);
+                        repaintFromSequence(remaining);
+                    };
+                    img.src = used.url;
+                } else {
+                    repaintFromSequence(this.seq);
+                }
+            }
+
+            getStats() {
+                const totalSize = this.cp.reduce((sum, c) => sum + c.url.length, 0);
+                return `CP: ${this.cp.length}, Size: ${(totalSize / 1024).toFixed(1)}KB`;
+            }
+        }
+
+        // 20-21) Select-on-Redo, Persistent Tree (Branchを継承)
+        class HistoryRedoSelect extends HistoryBranch { }
+        class HistoryPersistentTree extends HistoryBranch { }
+
+        // 22) Operational Transform
+        class HistoryOT extends HistoryStack {
+            transform(opA, opB) {
+                // 単体標本: 競合なし
+                return opA;
+            }
+
+            do(op) {
+                super.do(this.transform(op, null));
+            }
+        }
+
+        // 23) CRDT
+        class HistoryCRDT {
+            constructor() {
+                this.strokes = new Map();
+                this.tombs = new Set();
+                this.bgLWW = null;
+                this.clock = 0;
+                this.stack = [];
+            }
+
+            ts() {
+                return ++this.clock;
+            }
+
+            do(op) {
+                if (op.kind === 'bg') {
+                    this.bgLWW = { ts: this.ts(), val: { ...op.newBg } };
+                    this.stack.push({ t: 'bg', op });
+                } else if (op.kind === 'stroke') {
+                    this.strokes.set(op.id, { op, ts: this.ts() });
+                    this.stack.push({ t: 'add', id: op.id });
+                }
+                this.render();
+            }
+
+            undo() {
+                if (!this.stack.length) return;
+                const e = this.stack.pop();
+
+                if (e.t === 'add') {
+                    this.tombs.add(e.id);
+                } else if (e.t === 'bg') {
+                    this.bgLWW = null;
+                    for (const x of this.stack) {
+                        if (x.t === 'bg') {
+                            this.bgLWW = { ts: 0, val: x.op.newBg };
+                        }
+                    }
+                }
+                this.render();
+            }
+
+            redo() {
+                const ids = [...this.tombs];
+                if (!ids.length) return;
+                const id = ids[ids.length - 1];
+                this.tombs.delete(id);
+                this.render();
+            }
+
+            render() {
+                let seq = [];
+                if (this.bgLWW) {
+                    seq.push({ kind: 'bg', newBg: this.bgLWW.val });
+                }
+
+                for (const [id, rec] of [...this.strokes.entries()].sort((a, b) => a[1].ts - b[1].ts)) {
+                    if (!this.tombs.has(id)) {
+                        seq.push(rec.op);
+                    }
+                }
+
+                repaintFromSequence(seq);
+            }
+
+            getStats() {
+                return `Clock: ${this.clock}, Active: ${this.strokes.size - this.tombs.size}`;
+            }
+        }
+
+        // 24) 属性連動Coalesce
+        class HistoryAttrCoalesce extends HistoryCoalesce {
+            constructor(win, dist) {
+                super(win, dist);
+            }
+
+            do(op) {
+                const now = Date.now();
+                const top = this.undoStack[this.undoStack.length - 1];
+
+                const canCoalesce = top && top.kind === 'stroke' && op.kind === 'stroke' &&
+                    now - this._lastTime <= this.windowMs &&
+                    top.size === op.size &&
+                    rgbEq(top.color, op.color);
+
+                if (canCoalesce) {
+                    const lastPoint = top.points[top.points.length - 1];
+                    const firstPoint = op.points[0];
+                    const dist = Math.hypot(lastPoint.x - firstPoint.x, lastPoint.y - firstPoint.y);
+
+                    if (dist <= this.distThreshold) {
+                        top.points = top.points.concat(op.points);
+                        repaintFromSequence(this.undoStack);
+                        this._lastTime = now;
+                        return;
+                    }
+                }
+
+                super.do(op);
+            }
+        }
+
+        // 25) 依存型Coalesce
+        class HistoryDepCoalesce extends HistoryStack {
+            do(op) {
+                const top = this.undoStack[this.undoStack.length - 1];
+
+                // 消しゴムや背景変更を直前の描画群に統合
+                if ((op.kind === 'erase' || op.kind === 'bg') && top && top.kind === 'stroke') {
+                    const buf = [];
+                    while (this.undoStack.length && this.undoStack[this.undoStack.length - 1].kind === 'stroke') {
+                        buf.unshift(this.undoStack.pop());
+                    }
+                    this.undoStack.push({ kind: 'group', ops: buf.concat(op) });
+                } else {
+                    this.undoStack.push(op);
+                }
+
+                this.redoStack.length = 0;
+                repaintFromSequence(this.flatten());
+            }
+
+            flatten() {
+                const out = [];
+                for (const it of this.undoStack) {
+                    if (it.kind === 'group') {
+                        for (const o of it.ops) out.push(o);
+                    } else {
+                        out.push(it);
+                    }
+                }
+                return out;
+            }
+
+            getStats() {
+                const groups = this.undoStack.filter(x => x.kind === 'group').length;
+                return `Groups: ${groups}/${this.undoStack.length}`;
+            }
+        }
+
+        // 26) 部分Undo
+        class HistoryPartialRect extends HistoryStack {
+            rectUndo(x, y, w, h) {
+                const img = ctx.getImageData(x, y, w, h);
+                super.do(OpRectUndo({ x, y, w, h }, img));
+            }
+
+            undoInRect(x, y, w, h) {
+                // 指定矩形内の最新操作を巻き戻し
+                for (let i = this.undoStack.length - 1; i >= 0; i--) {
+                    const op = this.undoStack[i];
+                    if (op.kind === 'stroke' && op.points) {
+                        const inRect = op.points.some(p =>
+                            p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h
+                        );
+                        if (inRect) {
+                            this.rectUndo(x, y, w, h);
+                            this.undoStack.splice(i, 1);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 27) WAL (Write-Ahead Log)
+        class HistoryWAL extends HistoryStack {
+            constructor() {
+                super();
+                this.key = 'undo_lab_wal';
+                this.load();
+            }
+
+            save() {
+                try {
+                    const data = JSON.stringify(this.undoStack);
+                    localStorage.setItem(this.key, data);
+                } catch (e) {
+                    console.warn('WAL save failed:', e);
+                }
+            }
+
+            load() {
+                try {
+                    const data = localStorage.getItem(this.key);
+                    if (data) {
+                        this.undoStack = JSON.parse(data);
+                        repaintFromSequence(this.undoStack);
+                    }
+                } catch (e) {
+                    console.warn('WAL load failed:', e);
+                }
+            }
+
+            do(op) {
+                super.do(op);
+                this.save();
+            }
+
+            undo() {
+                super.undo();
+                this.save();
+            }
+
+            redo() {
+                super.redo();
+                this.save();
+            }
+
+            getStats() {
+                const size = (JSON.stringify(this.undoStack).length / 1024).toFixed(1);
+                return `${super.getStats()}, WAL: ${size}KB`;
+            }
+        }
+
+        // 28) Snap+Log 二段永続化
+        class HistorySnapLog {
+            constructor() {
+                this.seq = [];
+                this.redo = [];
+                this.snapKey = 'undo_lab_snap';
+                this.logKey = 'undo_lab_log';
+                this.N = 12;
+                this.load();
+            }
+
+            save() {
+                try {
+                    localStorage.setItem(this.logKey, JSON.stringify(this.seq));
+
+                    if (this.seq.length % this.N === 0) {
+                        localStorage.setItem(this.snapKey, cv.toDataURL('image/webp', 0.8));
+                    }
+                } catch (e) {
+                    console.warn('SnapLog save failed:', e);
+                }
+            }
+
+            load() {
+                try {
+                    const log = localStorage.getItem(this.logKey);
+                    if (log) {
+                        this.seq = JSON.parse(log);
+                    }
+
+                    const snap = localStorage.getItem(this.snapKey);
+                    if (snap) {
+                        const img = new Image();
+                        img.onload = () => {
+                            ctx.drawImage(img, 0, 0);
+                            repaintFromSequence(this.seq);
+                        };
+                        img.src = snap;
+                    } else {
+                        repaintFromSequence(this.seq);
+                    }
+                } catch (e) {
+                    console.warn('SnapLog load failed:', e);
+                }
+            }
+
+            do(op) {
+                this.seq.push(op);
+                this.redo.length = 0;
+                repaintFromSequence(this.seq);
+                this.save();
+            }
+
+            undo() {
+                if (!this.seq.length) return;
+                this.redo.push(this.seq.pop());
+                repaintFromSequence(this.seq);
+                this.save();
+            }
+
+            redo() {
+                if (!this.redo.length) return;
+                this.seq.push(this.redo.pop());
+                repaintFromSequence(this.seq);
+                this.save();
+            }
+
+            getStats() {
+                const logSize = (JSON.stringify(this.seq).length / 1024).toFixed(1);
+                return `Ops: ${this.seq.length}, Saved: ${logSize}KB`;
+            }
+        }
+
+        // 29) ベクタ編集用
+        class HistoryVector {
+            constructor() {
+                this.seq = [];
+                this.redo = [];
+                this.selected = null;
+            }
+
+            do(op) {
+                this.seq.push(op);
+                this.redo.length = 0;
+                this.selected = op;
+                repaintFromSequence(this.seq);
+            }
+
+            moveLast(dx, dy) {
+                if (!this.selected || !this.selected.points) return;
+
+                for (const p of this.selected.points) {
+                    p.x += dx;
+                    p.y += dy;
+                }
+                repaintFromSequence(this.seq);
+            }
+
+            scaleLast(factor) {
+                if (!this.selected || !this.selected.points) return;
+
+                const center = { x: W / 2, y: H / 2 };
+                for (const p of this.selected.points) {
+                    p.x = center.x + (p.x - center.x) * factor;
+                    p.y = center.y + (p.y - center.y) * factor;
+                }
+                repaintFromSequence(this.seq);
+            }
+
+            undo() {
+                if (!this.seq.length) return;
+                this.redo.push(this.seq.pop());
+                this.selected = this.seq[this.seq.length - 1];
+                repaintFromSequence(this.seq);
+            }
+
+            redo() {
+                if (!this.redo.length) return;
+                const op = this.redo.pop();
+                this.seq.push(op);
+                this.selected = op;
+                repaintFromSequence(this.seq);
+            }
+
+            getStats() {
+                return `Vectors: ${this.seq.length}, Selected: ${this.selected ? '#' + this.selected.id : 'None'}`;
+            }
+        }
+
+        // 30) テキスト編集用
+        class HistoryText {
+            constructor() {
+                this.seq = [];
+                this.redo = [];
+                this.cursor = { x: 100, y: 100 };
+            }
+
+            do(op) {
+                this.seq.push(op);
+                this.redo.length = 0;
+                repaintFromSequence(this.seq);
+            }
+
+            insertText(x, y, text, color) {
+                this.cursor = { x, y };
+                this.do(OpText(x, y, text, color));
+            }
+
+            undo() {
+                if (!this.seq.length) return;
+                this.redo.push(this.seq.pop());
+                repaintFromSequence(this.seq);
+            }
+
+            redo() {
+                if (!this.redo.length) return;
+                this.seq.push(this.redo.pop());
+                repaintFromSequence(this.seq);
+            }
+
+            getStats() {
+                const texts = this.seq.filter(op => op.kind === 'text').length;
+                return `Texts: ${texts}/${this.seq.length}`;
+            }
+        }
+
+        // ===== バックエンド選択 =====
+        function setBackend(kind) {
+            // 既存バックエンドのクリーンアップ
+            if (backend && backend.stopRecording) {
+                backend.stopRecording();
+            }
+
+            // UIリセット
+            ui.macroControls.classList.add('hidden');
+            ui.bookmarkControls.classList.add('hidden');
+            ui.treeToggle.classList.add('hidden');
+            ui.tree.classList.add('hidden');
+
+            switch (kind) {
+                case 'stack': backend = new HistoryStack(); break;
+                case 'coalesce':
+                    backend = new HistoryCoalesce(+ui.win.value, +ui.distThreshold.value);
+                    break;
+                case 'snapshot': backend = new HistorySnapshot(); break;
+                case 'replay': backend = new HistoryReplay(+ui.cpInterval.value); break;
+                case 'branch':
+                    backend = new HistoryBranch();
+                    ui.treeToggle.classList.remove('hidden');
+                    if (ui.showTree.checked) ui.tree.classList.remove('hidden');
+                    break;
+
+                case 'memento': backend = new HistoryMemento(); break;
+                case 'cowTiles': backend = new HistoryCoWTiles(); break;
+                case 'dirtyRect': backend = new HistoryDirtyRect(); break;
+                case 'editScript': backend = new HistoryEditScript(); break;
+                case 'verLayers': backend = new HistoryVersionedLayers(); break;
+                case 'txn': backend = new HistoryTxn(); break;
+                case 'bookmark':
+                    backend = new HistoryBookmark();
+                    ui.bookmarkControls.classList.remove('hidden');
+                    break;
+                case 'selective': backend = new HistorySelective(); break;
+                case 'ring': backend = new HistoryRing(+ui.maxHistory.value); break;
+                case 'macro':
+                    backend = new HistoryMacro();
+                    ui.macroControls.classList.remove('hidden');
+                    ui.macroStop.disabled = true;
+                    break;
+                case 'adaptiveCP': backend = new HistoryAdaptiveCP(); break;
+                case 'lazyReplay': backend = new HistoryLazyReplay(); break;
+                case 'detReplay': backend = new HistoryDeterministic(); break;
+                case 'zipCP': backend = new HistoryZipCP(); break;
+                case 'redoSelect':
+                    backend = new HistoryRedoSelect();
+                    ui.treeToggle.classList.remove('hidden');
+                    if (ui.showTree.checked) ui.tree.classList.remove('hidden');
+                    break;
+                case 'persistTree':
+                    backend = new HistoryPersistentTree();
+                    ui.treeToggle.classList.remove('hidden');
+                    if (ui.showTree.checked) ui.tree.classList.remove('hidden');
+                    break;
+                case 'ot': backend = new HistoryOT(); break;
+                case 'crdt': backend = new HistoryCRDT(); break;
+                case 'attrCoal':
+                    backend = new HistoryAttrCoalesce(+ui.win.value, +ui.distThreshold.value);
+                    break;
+                case 'depCoal': backend = new HistoryDepCoalesce(); break;
+                case 'partial': backend = new HistoryPartialRect(); break;
+                case 'wal': backend = new HistoryWAL(); break;
+                case 'snapLog': backend = new HistorySnapLog(); break;
+                case 'vecEdit': backend = new HistoryVector(); break;
+                case 'textEdit': backend = new HistoryText(); break;
+            }
+
+            redraw();
+            renderTree();
+            updateCode(kind);
+            updateStats();
+
+            const algoText = ui.algo.options[ui.algo.selectedIndex].text;
+            ui.modeInfo.textContent = `モード: ${algoText}`;
+        }
+        // ===== 再描画 =====
+        function redraw() {
+            clearCanvas(bg);
+        }
+
+        // ===== ツリー表示 =====
+        function renderTree() {
+            if (!(backend instanceof HistoryBranch) &&
+                !(backend instanceof HistoryRedoSelect) &&
+                !(backend instanceof HistoryPersistentTree)) {
+                ui.tree.innerHTML = '';
+                return;
+            }
+
+            if (!ui.showTree.checked) {
+                ui.tree.innerHTML = '';
+                return;
+            }
+
+            const root = backend.root;
+            const cur = backend.current;
+            const lines = [];
+
+            function rec(n) {
+                const isCurrent = n === cur;
+                lines.push(`<div class="node ${isCurrent ? 'current' : ''}" data-id="${n.id}">
+     #${n.id} ${n.op?.kind || 'root'}
+   </div>`);
+
+                if (n.children.length) {
+                    lines.push('<div class="children">');
+                    for (const c of n.children) rec(c);
+                    lines.push('</div>');
+                }
+            }
+
+            rec(root);
+            ui.tree.innerHTML = lines.join('');
+
+            ui.tree.querySelectorAll('.node').forEach(el => {
+                el.addEventListener('click', () => {
+                    const id = +el.dataset.id;
+                    const node = findNode(root, id);
+                    if (node) backend.goto(node);
+                });
+            });
+        }
+
+        function findNode(n, id) {
+            if (n.id === id) return n;
+            for (const c of n.children) {
+                const r = findNode(c, id);
+                if (r) return r;
+            }
+            return null;
+        }
+
+        // ===== 統計表示 =====
+        function updateStats() {
+            if (backend && backend.getStats) {
+                ui.stats.textContent = backend.getStats();
+            }
+        }
+
+        // ===== ブックマーク更新 =====
+        function updateBookmarkList() {
+            if (!(backend instanceof HistoryBookmark)) return;
+
+            ui.markList.innerHTML = '';
+            backend.marks.forEach((mark, i) => {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = mark.name;
+                ui.markList.appendChild(opt);
+            });
+        }
+
+        // ===== ポインタイベント =====
+        function pos(e) {
+            const r = cv.getBoundingClientRect();
+            return {
+                x: Math.round(e.clientX - r.left),
+                y: Math.round(e.clientY - r.top)
+            };
+        }
+
+        cv.addEventListener('pointerdown', e => {
+            cv.setPointerCapture(e.pointerId);
+            down = true;
+            const p = pos(e);
+
+            if (currentTool === 'text') {
+                const text = prompt('テキストを入力:');
+                if (text && backend) {
+                    if (backend instanceof HistoryText) {
+                        backend.insertText(p.x, p.y, text, fg);
+                    } else {
+                        backend.do(OpText(p.x, p.y, text, fg));
+                    }
+                }
+                down = false;
+                return;
+            }
+
+            curPoints = [p];
+
+            if (backend instanceof HistoryTxn) backend.begin();
+            if (backend instanceof HistorySnapshot) backend.beginOp();
+        });
+
+        cv.addEventListener('pointermove', e => {
+            if (!down || !curPoints) return;
+
+            const p = pos(e);
+
+            if (shiftKey && curPoints.length === 1) {
+                // Shift押下で直線
+                curPoints = [curPoints[0], p];
+            } else {
+                curPoints.push(p);
+            }
+
+            const lastPoint = curPoints[curPoints.length - 2];
+
+            if (currentTool === 'brush') {
+                strokeDraw([lastPoint, p], size, fg);
+            } else if (currentTool === 'eraser') {
+                eraseStroke([lastPoint, p], eraserSize);
+            }
+        });
+
+        cv.addEventListener('pointerup', e => {
+            if (!down) return;
+            down = false;
+
+            if (!curPoints || curPoints.length < 2) {
+                curPoints = null;
+                return;
+            }
+
+            let op;
+            if (currentTool === 'brush') {
+                op = OpStroke(curPoints, fg, size);
+            } else if (currentTool === 'eraser') {
+                op = OpErase(curPoints, eraserSize);
+            } else if (currentTool === 'move' && backend instanceof HistoryVector) {
+                const dx = curPoints[curPoints.length - 1].x - curPoints[0].x;
+                const dy = curPoints[curPoints.length - 1].y - curPoints[0].y;
+                backend.moveLast(dx, dy);
+                curPoints = null;
+                return;
+            }
+
+            if (op && backend) {
+                backend.do(op);
+            }
+
+            if (backend instanceof HistoryTxn) backend.end();
+            if (backend instanceof HistorySnapshot) backend.endOp();
+
+            curPoints = null;
+            renderTree();
+            updateStats();
+        });
+
+        cv.addEventListener('pointercancel', () => {
+            down = false;
+            curPoints = null;
+        });
+
+        cv.addEventListener('pointerleave', () => {
+            if (!cv.hasPointerCapture) {
+                down = false;
+                curPoints = null;
+            }
+        });
+
+        // ===== キーボードイベント =====
+        document.addEventListener('keydown', e => {
+            shiftKey = e.shiftKey;
+
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 'z') {
+                    e.preventDefault();
+                    backend?.undo?.();
+                    renderTree();
+                    updateStats();
+                } else if (e.key === 'y') {
+                    e.preventDefault();
+                    backend?.redo?.();
+                    renderTree();
+                    updateStats();
+                }
+            }
+        });
+
+        document.addEventListener('keyup', e => {
+            shiftKey = e.shiftKey;
+        });
+
+        // ===== ツール選択 =====
+        $$('.tool-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                $$('.tool-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentTool = btn.dataset.tool;
+                cv.className = currentTool === 'eraser' ? 'erasing' : '';
+            });
+        });
+
+        // ===== UI イベント =====
+        ui.undo.addEventListener('click', () => {
+            backend?.undo?.();
+            renderTree();
+            updateStats();
+        });
+
+        ui.redo.addEventListener('click', () => {
+            backend?.redo?.();
+            renderTree();
+            updateStats();
+        });
+
+        ui.clear.addEventListener('click', () => {
+            const old = { ...bg };
+            bg = hexToRgb('#ffffff');
+            ui.bg.value = '#ffffff';
+            backend?.do?.(OpBgChange(old, bg));
+            updateStats();
+        });
+
+        ui.save.addEventListener('click', () => {
+            const a = document.createElement('a');
+            a.href = cv.toDataURL('image/png');
+            a.download = `undo_lab_${Date.now()}.png`;
+            a.click();
+        });
+
+        ui.algo.addEventListener('change', () => {
+            setBackend(ui.algo.value);
+        });
+
+        ui.color.addEventListener('input', () => {
+            fg = hexToRgb(ui.color.value);
+        });
+
+        ui.bg.addEventListener('input', () => {
+            const old = { ...bg };
+            bg = hexToRgb(ui.bg.value);
+            backend?.do?.(OpBgChange(old, bg));
+            updateStats();
+        });
+
+        ui.size.addEventListener('input', () => {
+            size = +ui.size.value;
+        });
+
+        ui.eraserSize.addEventListener('input', () => {
+            eraserSize = +ui.eraserSize.value;
+        });
+
+        ui.win.addEventListener('input', () => {
+            if (backend instanceof HistoryCoalesce || backend instanceof HistoryAttrCoalesce) {
+                backend.windowMs = +ui.win.value;
+            }
+        });
+
+        ui.distThreshold.addEventListener('input', () => {
+            if (backend instanceof HistoryCoalesce || backend instanceof HistoryAttrCoalesce) {
+                backend.distThreshold = +ui.distThreshold.value;
+            }
+        });
+
+        ui.maxHistory.addEventListener('input', () => {
+            if (backend instanceof HistoryRing) {
+                backend.max = +ui.maxHistory.value;
+            }
+        });
+
+        ui.cpInterval.addEventListener('input', () => {
+            if (backend instanceof HistoryReplay || backend instanceof HistoryAdaptiveCP) {
+                backend.N = +ui.cpInterval.value;
+            }
+        });
+
+        ui.showTree.addEventListener('change', () => {
+            renderTree();
+        });
+
+        // マクロコントロール
+        ui.macroStart.addEventListener('click', () => {
+            if (backend instanceof HistoryMacro) {
+                backend.startRecording();
+            }
+        });
+
+        ui.macroStop.addEventListener('click', () => {
+            if (backend instanceof HistoryMacro) {
+                backend.stopRecording();
+            }
+        });
+
+        ui.macroPlay.addEventListener('click', () => {
+            if (backend instanceof HistoryMacro) {
+                backend.play();
+            }
+        });
+
+        // ブックマークコントロール
+        ui.addMark.addEventListener('click', () => {
+            if (backend instanceof HistoryBookmark) {
+                const name = prompt('マーク名:', `Mark ${backend.marks.length + 1}`);
+                if (name) backend.mark(name);
+            }
+        });
+
+        ui.gotoMark.addEventListener('click', () => {
+            if (backend instanceof HistoryBookmark && ui.markList.value) {
+                backend.gotoMark(+ui.markList.value);
+            }
+        });
+
+        ui.copy.addEventListener('click', () => {
+            navigator.clipboard?.writeText(ui.code.textContent).then(() => {
+                ui.copy.textContent = '✓ コピー完了';
+                setTimeout(() => ui.copy.textContent = '📋 コピー', 1500);
+            });
+        });
+
+        ui.toggle.addEventListener('click', () => {
+            $('#codeWrap').classList.toggle('hidden');
+        });
+
+        // ===== コード表示 =====
+        const CODE = {
+            stack: `// 線形スタック (Command Pattern)
+class HistoryStack {
+ constructor() {
+   this.undoStack = [];
+   this.redoStack = [];
+ }
+ 
+ do(op) {
+   this.undoStack.push(op);
+   this.redoStack.length = 0;
+   repaintFromSequence(this.undoStack);
+ }
+ 
+ undo() {
+   if (!this.undoStack.length) return;
+   this.redoStack.push(this.undoStack.pop());
+   repaintFromSequence(this.undoStack);
+ }
+ 
+ redo() {
+   if (!this.redoStack.length) return;
+   this.undoStack.push(this.redoStack.pop());
+   repaintFromSequence(this.undoStack);
+ }
+}`,
+
+            coalesce: `// 合体 (Coalescing)
+class HistoryCoalesce extends HistoryStack {
+ constructor(windowMs, distThreshold) {
+   super();
+   this.windowMs = windowMs;
+   this.distThreshold = distThreshold;
+   this._lastTime = 0;
+ }
+ 
+ do(op) {
+   const now = Date.now();
+   const top = this.undoStack[this.undoStack.length - 1];
+   
+   // 同じ属性・時間窓・距離内なら結合
+   if (canCoalesce(top, op, now)) {
+     top.points = top.points.concat(op.points);
+     repaintFromSequence(this.undoStack);
+   } else {
+     super.do(op);
+   }
+   this._lastTime = now;
+ }
+}`,
+
+            snapshot: `// スナップショット (ImageData)
+class HistorySnapshot {
+ capture() { return ctx.getImageData(0, 0, W, H); }
+ restore(img) { 
+   ctx.putImageData(img, 0, 0);
+   // bg同期
+   const p = ctx.getImageData(0, 0, 1, 1).data;
+   bg = {r: p[0], g: p[1], b: p[2]};
+ }
+ 
+ do(op) {
+   const before = this.capture();
+   applyOp(op);
+   const after = this.capture();
+   this.undoStack.push({before, after, op});
+ }
+ 
+ undo() {
+   const s = this.undoStack.pop();
+   this.restore(s.before);
+   this.redoStack.push(s);
+ }
+}`,
+
+            replay: `// 差分リプレイ + チェックポイント
+class HistoryReplay {
+ do(op) {
+   this.ops.push(op);
+   if (this.ops.length % N === 0) {
+     this.checkpoints.push({idx: this.ops.length, img: capture()});
+   }
+ }
+ 
+ rebuild() {
+   // 最寄りCPから再生
+   const cp = findNearestCheckpoint();
+   if (cp) restore(cp.img);
+   replayFrom(cp.idx);
+ }
+}`,
+
+            branch: `// 分岐ツリー
+class HistoryBranch {
+ do(op) {
+   const child = new BranchNode(op, this.current);
+   this.current.children.push(child);
+   this.current = child;
+   repaint();
+ }
+ 
+ undo() {
+   this.current = this.current.parent;
+   repaint();
+ }
+ 
+ goto(node) {
+   // LCA経由で移動
+   this.current = node;
+   repaint();
+ }
+}`,
+
+            memento: `// Memento/Command ハイブリッド
+// 軽い操作はCommand、重い操作はMemento`,
+
+            cowTiles: `// Copy-on-Write タイル
+// 変更時のみタイルをコピー、未変更は参照共有`,
+
+            dirtyRect: `// Dirty-Rect Snapshot
+// 変更矩形のみ保存してメモリ節約`,
+
+            editScript: `// Edit Script (RLE圧縮)
+// 差分をRun-Length Encodingで圧縮`,
+
+            verLayers: `// 版管理レイヤー
+// 描画層と背景層を独立管理`,
+
+            txn: `// Transaction (ネスト可能)
+// begin/endで複数操作を一つに`,
+
+            bookmark: `// Bookmark/Landmark
+// 重要状態にマークを付けてジャンプ`,
+
+            selective: `// Selective Undo
+// 特定条件の操作のみ選択的に取り消し`,
+
+            ring: `// Ring Buffer
+// 最大容量制限、古い履歴を自動削除`,
+
+            macro: `// Macro Recording
+// 操作列を記録して再生`,
+
+            adaptiveCP: `// Adaptive Checkpoint
+// 負荷に応じてCP間隔を動的調整`,
+
+            lazyReplay: `// Lazy Reapply
+// 描画品質を下げて高速再生`,
+
+            detReplay: `// Deterministic Replay
+// 乱数シード保存で完全再現`,
+
+            zipCP: `// 圧縮チェックポイント
+// WebP/JPEG圧縮でサイズ削減`,
+
+            redoSelect: `// Select-on-Redo
+// Redo時に分岐を選択`,
+
+            persistTree: `// 永続データ構造
+// ノード共有で効率化`,
+
+            ot: `// Operational Transform
+// 同時編集の競合解決`,
+
+            crdt: `// CRDT (最終整合性)
+// LWW + Tombstone で分散編集`,
+
+            attrCoal: `// 属性連動Coalesce
+// 色・サイズ・距離で合体制御`,
+
+            depCoal: `// 依存型Coalesce
+// 消しゴムを直前描画に統合`,
+
+            partial: `// 部分Undo
+// 矩形範囲の選択的取り消し`,
+
+            wal: `// WAL (Write-Ahead Log)
+// localStorage永続化`,
+
+            snapLog: `// Snap+Log 二段永続化
+// スナップショット+差分ログ`,
+
+            vecEdit: `// ベクタ編集用
+// 移動・変形可能な操作`,
+
+            textEdit: `// テキスト編集用
+// テキスト特化の履歴管理`
+        };
+
+        function updateCode(kind) {
+            ui.code.textContent = CODE[kind] || '// No code available';
+        }
+
+        // ===== 起動 =====
+        function boot() {
+            resize();
+            setBackend(ui.algo.value);
+            clearCanvas(bg);
+
+            // 統計を定期更新
+            setInterval(updateStats, 1000);
+        }
+
+        // 起動
+        boot();
+    </script>
+</body>
+
+</html>
