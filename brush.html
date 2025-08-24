@@ -1,0 +1,1593 @@
+%%html
+<!doctype html>
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brush Algorithm Lab - Complete Edition</title>
+    <style>
+        :root {
+            --panel: 380px;
+            --gap: 12px;
+            --codeH: 280px;
+            --primary: #2563eb;
+            --border: #e5e7eb;
+            --bg-panel: #f9fafb;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
+            background: #fff;
+        }
+
+        body {
+            display: grid;
+            grid-template-columns: var(--panel) 1fr;
+            gap: var(--gap);
+            padding: var(--gap);
+        }
+
+        /* Left Panel */
+        #left {
+            overflow-y: auto;
+            background: var(--bg-panel);
+            border-radius: 12px;
+            padding: 12px;
+        }
+
+        fieldset {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        fieldset legend {
+            font-weight: 600;
+            padding: 0 8px;
+            color: #374151;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        label {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 12px;
+            margin: 8px 0;
+            font-size: 14px;
+            color: #4b5563;
+        }
+
+        label:hover {
+            color: #1f2937;
+        }
+
+        input[type="range"] {
+            width: 140px;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #e5e7eb;
+            border-radius: 2px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--primary);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        select {
+            padding: 4px 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+            font-size: 13px;
+        }
+
+        input[type="color"] {
+            width: 40px;
+            height: 32px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .param-value {
+            font-family: ui-monospace, monospace;
+            font-size: 11px;
+            color: #6b7280;
+            min-width: 40px;
+            text-align: right;
+        }
+
+        /* Right Area */
+        #right {
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            gap: var(--gap);
+            min-width: 600px;
+        }
+
+        #toolbar {
+            padding: 8px 12px;
+            background: var(--bg-panel);
+            border-radius: 8px;
+            font-size: 13px;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        #stats {
+            margin-left: auto;
+            font-family: ui-monospace, monospace;
+            font-size: 12px;
+        }
+
+        /* Canvas */
+        #wrap {
+            position: relative;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            background: #fff;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: crosshair;
+        }
+
+        canvas.drawing {
+            cursor: none;
+        }
+
+        /* Brush Preview */
+        #cursor {
+            position: absolute;
+            border: 1px solid rgba(37, 99, 235, 0.5);
+            border-radius: 50%;
+            pointer-events: none;
+            display: none;
+        }
+
+        /* Code View */
+        #codeWrap {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            background: #1e293b;
+        }
+
+        #codeHead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: #0f172a;
+            border-bottom: 1px solid #334155;
+        }
+
+        #codeHead strong {
+            color: #e2e8f0;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        #code {
+            height: var(--codeH);
+            padding: 16px;
+            white-space: pre;
+            overflow: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            color: #cbd5e1;
+        }
+
+        /* Buttons */
+        button {
+            padding: 6px 14px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        button:hover {
+            background: #f3f4f6;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.primary {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+        }
+
+        button.primary:hover {
+            background: #1d4ed8;
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Mode badges */
+        .mode-info {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 8px;
+            background: #dbeafe;
+            color: #1e40af;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="left">
+        <fieldset>
+            <legend>Algorithm Mode</legend>
+            <label>
+                <span>ブラシモード</span>
+                <select id="mode">
+                    <optgroup label="基本スタンプ">
+                        <option value="bitmap">1) ハード円</option>
+                        <option value="soft" selected>2) ソフトエッジ</option>
+                        <option value="pressure">3) 筆圧/速度対応</option>
+                        <option value="texture">4) テクスチャ乗算</option>
+                    </optgroup>
+                    <optgroup label="散布系">
+                        <option value="particles">5) パーティクル散布</option>
+                        <option value="bristle">6) ブリッスル（刷毛）</option>
+                        <option value="dual">7) デュアルブラシ</option>
+                    </optgroup>
+                    <optgroup label="媒材シミュレーション">
+                        <option value="water">8) 水彩拡散</option>
+                        <option value="smudge">9) スマッジ（転写）</option>
+                        <option value="airbrush">10) エアブラシ</option>
+                    </optgroup>
+                    <optgroup label="特殊効果">
+                        <option value="eraser">11) 消しゴム</option>
+                        <option value="paperh">12) 紙高さ吸収</option>
+                        <option value="dash">13) ダッシュ/ハッチ</option>
+                        <option value="pixel">14) ピクセル1px</option>
+                    </optgroup>
+                </select>
+            </label>
+        </fieldset>
+
+        <fieldset>
+            <legend>Basic Parameters</legend>
+            <label>
+                <span>色</span>
+                <input id="color" type="color" value="#2563eb" />
+            </label>
+            <label>
+                <span>不透明度 <span class="param-value" id="alphaVal">100%</span></span>
+                <input id="alpha" type="range" min="1" max="100" step="1" value="100" />
+            </label>
+            <label>
+                <span>サイズ <span class="param-value" id="sizeVal">40px</span></span>
+                <input id="size" type="range" min="1" max="120" step="1" value="40" />
+            </label>
+            <label>
+                <span>間隔 <span class="param-value" id="spacingVal">25%</span></span>
+                <input id="spacing" type="range" min="5" max="200" step="5" value="25" />
+            </label>
+            <label>
+                <span>背景色</span>
+                <input id="bg" type="color" value="#ffffff" />
+            </label>
+        </fieldset>
+
+        <fieldset>
+            <legend>Advanced</legend>
+            <label>
+                <span>ブレンドモード</span>
+                <select id="blend">
+                    <option>source-over</option>
+                    <option>multiply</option>
+                    <option>screen</option>
+                    <option>overlay</option>
+                    <option>darken</option>
+                    <option>lighten</option>
+                    <option>color-dodge</option>
+                    <option>color-burn</option>
+                    <option>hard-light</option>
+                    <option>soft-light</option>
+                    <option>difference</option>
+                    <option>exclusion</option>
+                </select>
+            </label>
+            <label>
+                <span>安定化 <span class="param-value" id="stabVal">0ms</span></span>
+                <input id="stab" type="range" min="0" max="200" step="10" value="0" />
+            </label>
+            <label>
+                <span>Flow <span class="param-value" id="flowVal">0.5</span></span>
+                <input id="flow" type="range" min="0" max="1" step="0.01" value="0.5" />
+            </label>
+        </fieldset>
+
+        <fieldset>
+            <legend>Mode Specific</legend>
+            <label>
+                <span>硬さ <span class="param-value" id="hardVal">0.5</span></span>
+                <input id="hard" type="range" min="0" max="1" step="0.01" value="0.5" />
+            </label>
+            <label>
+                <span>速度影響 <span class="param-value" id="velVal">-0.3</span></span>
+                <input id="vel" type="range" min="-1" max="1" step="0.01" value="-0.3" />
+            </label>
+            <label>
+                <span>テクスチャ密度</span>
+                <input id="texScale" type="range" min="1" max="8" step="1" value="3" />
+            </label>
+            <label>
+                <span>粒子/毛先数 <span class="param-value" id="pcountVal">30</span></span>
+                <input id="pcount" type="range" min="1" max="100" step="1" value="30" />
+            </label>
+            <label>
+                <span>散布半径 <span class="param-value" id="pJitterVal">15px</span></span>
+                <input id="pJitter" type="range" min="0" max="50" step="1" value="15" />
+            </label>
+            <label>
+                <span>水彩拡散率</span>
+                <input id="diff" type="range" min="0" max="1" step="0.02" value="0.24" />
+            </label>
+            <label>
+                <span>スマッジ強度</span>
+                <input id="smK" type="range" min="0" max="1" step="0.01" value="0.5" />
+            </label>
+        </fieldset>
+
+        <fieldset>
+            <legend>Actions</legend>
+            <div class="row">
+                <button id="undo">↶ Undo</button>
+                <button id="redo">↷ Redo</button>
+            </div>
+            <div class="row" style="margin-top:8px">
+                <button id="clear">Clear</button>
+                <button id="save" class="primary">Save PNG</button>
+            </div>
+        </fieldset>
+    </div>
+
+    <div id="right">
+        <div id="toolbar">
+            <span class="mode-info" id="modeInfo">ソフトエッジ</span>
+            <span id="stats">0 x 0 px</span>
+        </div>
+
+        <div id="wrap">
+            <canvas id="cv"></canvas>
+            <div id="cursor"></div>
+        </div>
+
+        <div id="codeWrap">
+            <div id="codeHead">
+                <strong>Implementation</strong>
+                <div class="row">
+                    <button id="copy">Copy Code</button>
+                    <button id="toggle">Toggle View</button>
+                </div>
+            </div>
+            <pre id="code"></pre>
+        </div>
+    </div>
+
+    <script>
+        'use strict';
+
+        // ===== Utilities =====
+        const dpr = () => window.devicePixelRatio || 1;
+        const $ = q => document.querySelector(q);
+        const hexToRgb = hex => {
+            const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return m ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) } : { r: 0, g: 0, b: 0 };
+        };
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+        // ===== Canvas Setup =====
+        const cv = $('#cv');
+        const ctx = cv.getContext('2d', { alpha: false });
+        let W = 0, H = 0;
+
+        // Paint layer (offscreen)
+        const paint = document.createElement('canvas');
+        const pctx = paint.getContext('2d');
+
+        // Smudge buffer
+        const smudgeBuffer = document.createElement('canvas');
+        const smudgeCtx = smudgeBuffer.getContext('2d');
+
+        function resize() {
+            const r = $('#wrap').getBoundingClientRect();
+            W = Math.max(600, r.width | 0);
+            H = Math.max(400, r.height | 0);
+
+            const s = dpr();
+            cv.width = (W * s) | 0;
+            cv.height = (H * s) | 0;
+            ctx.setTransform(s, 0, 0, s, 0, 0);
+
+            paint.width = W;
+            paint.height = H;
+
+            $('#stats').textContent = `${W} x ${H} px`;
+            redraw();
+        }
+        window.addEventListener('resize', resize);
+
+        // ===== UI State =====
+        const ui = {
+            mode: $('#mode'),
+            color: $('#color'),
+            alpha: $('#alpha'),
+            size: $('#size'),
+            spacing: $('#spacing'),
+            bg: $('#bg'),
+            blend: $('#blend'),
+            stab: $('#stab'),
+            flow: $('#flow'),
+            hard: $('#hard'),
+            vel: $('#vel'),
+            texScale: $('#texScale'),
+            pcount: $('#pcount'),
+            pJitter: $('#pJitter'),
+            diff: $('#diff'),
+            smK: $('#smK'),
+            undo: $('#undo'),
+            redo: $('#redo'),
+            clear: $('#clear'),
+            save: $('#save'),
+            code: $('#code'),
+            copy: $('#copy'),
+            toggle: $('#toggle'),
+            cursor: $('#cursor'),
+            modeInfo: $('#modeInfo')
+        };
+
+        // Value displays
+        const updateValueDisplays = () => {
+            $('#alphaVal').textContent = ui.alpha.value + '%';
+            $('#sizeVal').textContent = ui.size.value + 'px';
+            $('#spacingVal').textContent = ui.spacing.value + '%';
+            $('#stabVal').textContent = ui.stab.value + 'ms';
+            $('#flowVal').textContent = ui.flow.value;
+            $('#hardVal').textContent = ui.hard.value;
+            $('#velVal').textContent = ui.vel.value;
+            $('#pcountVal').textContent = ui.pcount.value;
+            $('#pJitterVal').textContent = ui.pJitter.value + 'px';
+        };
+
+        ui.alpha.addEventListener('input', updateValueDisplays);
+        ui.size.addEventListener('input', updateValueDisplays);
+        ui.spacing.addEventListener('input', updateValueDisplays);
+        ui.stab.addEventListener('input', updateValueDisplays);
+        ui.flow.addEventListener('input', updateValueDisplays);
+        ui.hard.addEventListener('input', updateValueDisplays);
+        ui.vel.addEventListener('input', updateValueDisplays);
+        ui.pcount.addEventListener('input', updateValueDisplays);
+        ui.pJitter.addEventListener('input', updateValueDisplays);
+
+        // ===== Drawing State =====
+        let fg = hexToRgb(ui.color.value);
+        let bg = hexToRgb(ui.bg.value);
+        let isDrawing = false;
+        let lastPos = null;
+        let lastTime = 0;
+        let lastSpeed = 0;
+        let smoothState = { x: null, y: null };
+        let dashPhase = 0;
+        let airbrushAccumulator = 0;
+
+        // ===== History =====
+        const history = [];
+        const redoStack = [];
+        const maxHistory = 50;
+
+        function snapshot() {
+            if (history.length >= maxHistory) history.shift();
+            history.push(pctx.getImageData(0, 0, paint.width, paint.height));
+            redoStack.length = 0;
+        }
+
+        function undo() {
+            if (!history.length) return;
+            const current = pctx.getImageData(0, 0, paint.width, paint.height);
+            redoStack.push(current);
+            pctx.putImageData(history.pop(), 0, 0);
+            redraw();
+        }
+
+        function redo() {
+            if (!redoStack.length) return;
+            const current = pctx.getImageData(0, 0, paint.width, paint.height);
+            history.push(current);
+            pctx.putImageData(redoStack.pop(), 0, 0);
+            redraw();
+        }
+
+        // ===== Paper Texture =====
+        let paperTexture = null;
+        let paperScale = 3;
+        let heightMap = null;
+
+        function generateNoiseTexture(size = 256, minVal = 180, range = 60) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const imageData = ctx.createImageData(size, size);
+
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const idx = (y * size + x) * 4;
+                    const val = minVal + Math.floor(Math.random() * range);
+                    imageData.data[idx] = imageData.data[idx + 1] = imageData.data[idx + 2] = val;
+                    imageData.data[idx + 3] = 255;
+                }
+            }
+
+            ctx.putImageData(imageData, 0, 0);
+            return canvas;
+        }
+
+        function buildTextures() {
+            paperTexture = generateNoiseTexture(256, 200, 55);
+            heightMap = generateNoiseTexture(256, 120, 135);
+            paperScale = +ui.texScale.value;
+        }
+
+        function sampleTexture(texture, scale, x, y) {
+            if (!texture) return 1;
+            const s = scale;
+            const tx = ((x | 0) % (texture.width * s)) / s;
+            const ty = ((y | 0) % (texture.height * s)) / s;
+            const ctx = texture.getContext('2d');
+            const pixel = ctx.getImageData(tx | 0, ty | 0, 1, 1).data[0];
+            return pixel / 255;
+        }
+
+        // ===== Water Simulation =====
+        const water = {
+            width: 0,
+            height: 0,
+            data: null,
+            temp: null,
+            scale: 2
+        };
+
+        function initWater() {
+            const s = water.scale;
+            water.width = Math.max(64, (W / s) | 0);
+            water.height = Math.max(64, (H / s) | 0);
+            water.data = new Float32Array(water.width * water.height * 4);
+            water.temp = new Float32Array(water.data.length);
+        }
+
+        function addWaterPigment(x, y, radius, color, alpha) {
+            const s = water.scale;
+            const cx = (x / s) | 0;
+            const cy = (y / s) | 0;
+            const r = Math.max(1, (radius / s) | 0);
+
+            for (let dy = -r; dy <= r; dy++) {
+                for (let dx = -r; dx <= r; dx++) {
+                    const px = cx + dx;
+                    const py = cy + dy;
+
+                    if (px < 0 || py < 0 || px >= water.width || py >= water.height) continue;
+
+                    const dist2 = dx * dx + dy * dy;
+                    if (dist2 > r * r) continue;
+
+                    const t = 1 - Math.sqrt(dist2) / r;
+                    const idx = (py * water.width + px) * 4;
+
+                    water.data[idx] += color.r / 255 * alpha * t;
+                    water.data[idx + 1] += color.g / 255 * alpha * t;
+                    water.data[idx + 2] += color.b / 255 * alpha * t;
+                    water.data[idx + 3] += alpha * t;
+                }
+            }
+        }
+
+        function diffuseWater(rate) {
+            const w = water.width;
+            const h = water.height;
+            const src = water.data;
+            const dst = water.temp;
+
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    const i = (y * w + x) * 4;
+                    const l = (y * w + Math.max(0, x - 1)) * 4;
+                    const r = (y * w + Math.min(w - 1, x + 1)) * 4;
+                    const u = (Math.max(0, y - 1) * w + x) * 4;
+                    const d = (Math.min(h - 1, y + 1) * w + x) * 4;
+
+                    for (let c = 0; c < 4; c++) {
+                        const laplacian = (src[l + c] + src[r + c] + src[u + c] + src[d + c] - 4 * src[i + c]);
+                        dst[i + c] = src[i + c] + rate * laplacian;
+                    }
+                }
+            }
+
+            // Absorption
+            for (let i = 0; i < dst.length; i += 4) {
+                const x = (i / 4) % w;
+                const y = (i / 4 / w) | 0;
+                const absorption = (1 - sampleTexture(paperTexture, paperScale, x * water.scale, y * water.scale)) * 0.02;
+                dst[i + 3] = Math.max(0, dst[i + 3] - absorption);
+            }
+
+            [water.data, water.temp] = [water.temp, water.data];
+        }
+
+        function renderWater() {
+            const img = pctx.getImageData(0, 0, paint.width, paint.height);
+            const data = img.data;
+            const s = water.scale;
+
+            for (let y = 0; y < H; y++) {
+                for (let x = 0; x < W; x++) {
+                    const gx = (x / s) | 0;
+                    const gy = (y / s) | 0;
+                    const waterIdx = (gy * water.width + gx) * 4;
+
+                    const r = water.data[waterIdx];
+                    const g = water.data[waterIdx + 1];
+                    const b = water.data[waterIdx + 2];
+                    const a = clamp(water.data[waterIdx + 3], 0, 1);
+
+                    if (a <= 0) continue;
+
+                    const pixelIdx = (y * W + x) * 4;
+                    const da = data[pixelIdx + 3] / 255;
+                    const oa = a + da * (1 - a);
+
+                    data[pixelIdx] = Math.round((r * a * 255 + data[pixelIdx] * da * (1 - a)) / (oa || 1));
+                    data[pixelIdx + 1] = Math.round((g * a * 255 + data[pixelIdx + 1] * da * (1 - a)) / (oa || 1));
+                    data[pixelIdx + 2] = Math.round((b * a * 255 + data[pixelIdx + 2] * da * (1 - a)) / (oa || 1));
+                    data[pixelIdx + 3] = Math.round(oa * 255);
+                }
+            }
+
+            pctx.putImageData(img, 0, 0);
+        }
+
+        // ===== Rendering =====
+        function redraw() {
+            ctx.save();
+            ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
+            ctx.fillRect(0, 0, W, H);
+            ctx.drawImage(paint, 0, 0);
+            ctx.restore();
+        }
+
+        function clearCanvas() {
+            pctx.clearRect(0, 0, paint.width, paint.height);
+            water.data.fill(0);
+            redraw();
+        }
+
+        // ===== Brush Stamps =====
+        function stampHardCircle(x, y, radius, color, alpha) {
+            pctx.fillStyle = `rgba(${color.r},${color.g},${color.b},${alpha})`;
+            pctx.beginPath();
+            pctx.arc(x, y, radius, 0, Math.PI * 2);
+            pctx.fill();
+        }
+
+        function stampSoftCircle(x, y, radius, hardness, color, alpha) {
+            const r = Math.max(1, radius | 0);
+            const sx = (x - r) | 0;
+            const sy = (y - r) | 0;
+            const w = (r * 2 + 1) | 0;
+            const h = w;
+
+            const img = pctx.getImageData(sx, sy, w, h);
+            const data = img.data;
+            const k = lerp(4, 0.5, hardness);
+
+            for (let dy = -r; dy <= r; dy++) {
+                for (let dx = -r; dx <= r; dx++) {
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > radius) continue;
+
+                    const t = clamp(1 - dist / radius, 0, 1);
+                    const falloff = Math.pow(t, k);
+                    const idx = ((dy + r) * w + (dx + r)) * 4;
+
+                    const sa = falloff * alpha;
+                    if (sa <= 0) continue;
+
+                    const dr = data[idx];
+                    const dg = data[idx + 1];
+                    const db = data[idx + 2];
+                    const da = data[idx + 3] / 255;
+
+                    const oa = sa + da * (1 - sa);
+                    data[idx] = Math.round((color.r * sa + dr * da * (1 - sa)) / (oa || 1));
+                    data[idx + 1] = Math.round((color.g * sa + dg * da * (1 - sa)) / (oa || 1));
+                    data[idx + 2] = Math.round((color.b * sa + db * da * (1 - sa)) / (oa || 1));
+                    data[idx + 3] = Math.round(oa * 255);
+                }
+            }
+
+            pctx.putImageData(img, sx, sy);
+        }
+
+        // ===== Smoothing =====
+        function smoothPosition(raw, dt) {
+            const tau = +ui.stab.value;
+            if (tau <= 0) return raw;
+
+            const a = 1 - Math.exp(-(dt || 16) / tau);
+
+            if (smoothState.x === null) {
+                smoothState.x = raw.x;
+                smoothState.y = raw.y;
+                return raw;
+            }
+
+            smoothState.x = lerp(smoothState.x, raw.x, a);
+            smoothState.y = lerp(smoothState.y, raw.y, a);
+
+            return { ...raw, x: smoothState.x, y: smoothState.y };
+        }
+
+        // ===== Brush Implementations =====
+        function pathStamp(p0, p1, step, fn) {
+            const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+            const numSteps = Math.max(1, Math.floor(dist / step));
+
+            for (let i = 0; i <= numSteps; i++) {
+                const t = i / numSteps;
+                fn(
+                    lerp(p0.x, p1.x, t),
+                    lerp(p0.y, p1.y, t),
+                    t
+                );
+            }
+        }
+
+        function paintSegment(a, b, e) {
+            const mode = ui.mode.value;
+            const baseSize = +ui.size.value;
+            const alpha = +ui.alpha.value / 100;
+            const spacing = (+ui.spacing.value / 100) * (baseSize * 0.5);
+            const hardness = +ui.hard.value;
+            const velCoeff = +ui.vel.value;
+            const dt = (b.t - lastTime) || 16;
+
+            // Calculate speed
+            const speed = Math.hypot(b.x - a.x, b.y - a.y) / dt;
+            lastSpeed = lerp(lastSpeed, speed, 0.5);
+            lastTime = b.t;
+
+            // Apply smoothing
+            const smoothedA = smoothPosition(a, dt);
+            const smoothedB = smoothPosition(b, dt);
+
+            // Estimate pressure if not available
+            const pressure = (e.pressure && e.pressure > 0)
+                ? e.pressure
+                : clamp(1 / (1 + 5 * lastSpeed), 0.1, 1);
+
+            const step = Math.max(1, spacing);
+
+            // Set composite operation
+            const prevOp = pctx.globalCompositeOperation;
+            if (mode === 'eraser') {
+                pctx.globalCompositeOperation = 'destination-out';
+            } else if (ui.blend.value !== 'source-over') {
+                pctx.globalCompositeOperation = ui.blend.value;
+            }
+
+            // Execute brush mode
+            switch (mode) {
+                case 'bitmap':
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        stampHardCircle(x, y, baseSize / 2, fg, alpha);
+                    });
+                    break;
+
+                case 'soft':
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        stampSoftCircle(x, y, baseSize / 2, hardness, fg, alpha);
+                    });
+                    break;
+
+                case 'pressure': {
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        const size = baseSize * lerp(0.3, 1.2, pressure + velCoeff * lastSpeed);
+                        const a = alpha * clamp(pressure * 1.1, 0.1, 1);
+                        stampSoftCircle(x, y, Math.max(1, size / 2), hardness, fg, a);
+                    });
+                    break;
+                }
+
+                case 'texture':
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        const texAlpha = alpha * sampleTexture(paperTexture, paperScale, x, y);
+                        stampSoftCircle(x, y, baseSize / 2, 0.6, fg, texAlpha);
+                    });
+                    break;
+
+                case 'particles': {
+                    const count = +ui.pcount.value;
+                    const jitter = +ui.pJitter.value;
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        stampSoftCircle(x, y, baseSize * 0.3, 0.4, fg, alpha * 0.6);
+                        for (let i = 0; i < count; i++) {
+                            const angle = Math.random() * Math.PI * 2;
+                            const dist = Math.random() * jitter;
+                            const px = x + Math.cos(angle) * dist;
+                            const py = y + Math.sin(angle) * dist;
+                            stampSoftCircle(px, py, Math.max(1, baseSize * 0.1), 0.3, fg, alpha * 0.3);
+                        }
+                    });
+                    break;
+                }
+
+                case 'water':
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        addWaterPigment(x, y, baseSize / 2, fg, alpha);
+                    });
+                    renderWater();
+                    break;
+
+                case 'airbrush': {
+                    const flow = +ui.flow.value;
+                    pathStamp(smoothedA, smoothedB, Math.max(1, baseSize * 0.25), (x, y) => {
+                        stampSoftCircle(x, y, baseSize * 0.5, hardness, fg, alpha * (0.08 + flow * 0.12));
+                    });
+                    break;
+                }
+
+                case 'eraser':
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        stampSoftCircle(x, y, baseSize / 2, hardness, fg, alpha);
+                    });
+                    break;
+
+                case 'smudge': {
+                    const smudgeRadius = baseSize;
+                    const smudgeStrength = +ui.smK.value;
+                    const subStep = Math.max(1, baseSize * 0.2);
+
+                    pathStamp(smoothedA, smoothedB, subStep, (x, y, t) => {
+                        // Sample from previous position
+                        const prevX = lerp(smoothedA.x, smoothedB.x, Math.max(0, t - 0.01));
+                        const prevY = lerp(smoothedA.y, smoothedB.y, Math.max(0, t - 0.01));
+
+                        smudgeBuffer.width = smudgeRadius * 2;
+                        smudgeBuffer.height = smudgeRadius * 2;
+                        smudgeCtx.clearRect(0, 0, smudgeBuffer.width, smudgeBuffer.height);
+                        smudgeCtx.drawImage(
+                            paint,
+                            (prevX - smudgeRadius) | 0,
+                            (prevY - smudgeRadius) | 0,
+                            smudgeRadius * 2,
+                            smudgeRadius * 2,
+                            0, 0,
+                            smudgeRadius * 2,
+                            smudgeRadius * 2
+                        );
+
+                        const prevAlpha = pctx.globalAlpha;
+                        pctx.globalAlpha = smudgeStrength;
+                        pctx.drawImage(smudgeBuffer, (x - smudgeRadius) | 0, (y - smudgeRadius) | 0);
+                        pctx.globalAlpha = prevAlpha;
+                    });
+                    break;
+                }
+
+                case 'bristle': {
+                    const bristleCount = +ui.pcount.value;
+                    const bristleJitter = +ui.pJitter.value;
+
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        const dx = smoothedB.x - smoothedA.x;
+                        const dy = smoothedB.y - smoothedA.y;
+                        const len = Math.hypot(dx, dy) || 1;
+                        const nx = -dy / len;
+                        const ny = dx / len;
+
+                        for (let i = 0; i < bristleCount; i++) {
+                            const t = (i / (bristleCount - 1) - 0.5);
+                            const offset = t * baseSize * 0.6 + (Math.random() * 2 - 1) * bristleJitter * 0.5;
+                            const px = x + nx * offset;
+                            const py = y + ny * offset;
+                            const r = Math.max(1, baseSize * 0.1 * (0.7 + 0.3 * Math.random()));
+                            stampSoftCircle(px, py, r, Math.min(1, hardness + 0.2), fg, alpha * (0.8 + 0.2 * Math.random()));
+                        }
+                    });
+                    break;
+                }
+
+                case 'dual': {
+                    const ratio = 0.6;
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        // Primary brush
+                        stampSoftCircle(x, y, baseSize / 2, hardness, fg, alpha);
+
+                        // Secondary brush with multiply
+                        const prevOp2 = pctx.globalCompositeOperation;
+                        pctx.globalCompositeOperation = 'multiply';
+
+                        const jitter = +ui.pJitter.value;
+                        const angle = Math.random() * Math.PI * 2;
+                        const offset = Math.random() * jitter;
+                        stampSoftCircle(
+                            x + Math.cos(angle) * offset,
+                            y + Math.sin(angle) * offset,
+                            Math.max(1, baseSize * ratio / 2),
+                            Math.min(1, hardness + 0.2),
+                            fg,
+                            alpha
+                        );
+
+                        pctx.globalCompositeOperation = prevOp2;
+                    });
+                    break;
+                }
+
+                case 'paperh': {
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        const height = sampleTexture(heightMap, paperScale, x, y);
+                        const heightInfluence = 0.4;
+                        const a = alpha * clamp(1 - heightInfluence * height, 0, 1);
+                        stampSoftCircle(x, y, baseSize / 2, hardness, fg, a);
+                    });
+                    break;
+                }
+
+                case 'dash': {
+                    const period = 20;
+                    const duty = 0.5;
+                    pathStamp(smoothedA, smoothedB, step, (x, y) => {
+                        dashPhase = (dashPhase + step) % period;
+                        if (dashPhase < period * duty) {
+                            // Draw hatch line
+                            const angle = 45 * Math.PI / 180;
+                            pctx.save();
+                            pctx.translate(x, y);
+                            pctx.rotate(angle);
+                            pctx.fillStyle = `rgba(${fg.r},${fg.g},${fg.b},${alpha})`;
+                            pctx.fillRect(-baseSize / 2, -2, baseSize, 4);
+                            pctx.restore();
+                        }
+                    });
+                    break;
+                }
+
+                case 'pixel': {
+                    // Bresenham line algorithm
+                    let x0 = smoothedA.x | 0;
+                    let y0 = smoothedA.y | 0;
+                    let x1 = smoothedB.x | 0;
+                    let y1 = smoothedB.y | 0;
+
+                    const dx = Math.abs(x1 - x0);
+                    const dy = Math.abs(y1 - y0);
+                    const sx = x0 < x1 ? 1 : -1;
+                    const sy = y0 < y1 ? 1 : -1;
+                    let err = dx - dy;
+
+                    while (true) {
+                        pctx.fillStyle = `rgba(${fg.r},${fg.g},${fg.b},${alpha})`;
+                        pctx.fillRect(x0, y0, 1, 1);
+
+                        if (x0 === x1 && y0 === y1) break;
+
+                        const e2 = 2 * err;
+                        if (e2 > -dy) {
+                            err -= dy;
+                            x0 += sx;
+                        }
+                        if (e2 < dx) {
+                            err += dx;
+                            y0 += sy;
+                        }
+                    }
+                    break;
+                }
+            }
+
+            // Restore composite operation
+            pctx.globalCompositeOperation = prevOp;
+        }
+
+        // ===== Input Handling =====
+        function getPosition(e) {
+            const rect = cv.getBoundingClientRect();
+            return {
+                x: Math.round(e.clientX - rect.left),
+                y: Math.round(e.clientY - rect.top),
+                p: e.pressure ?? 0.5,
+                t: performance.now()
+            };
+        }
+
+        cv.addEventListener('pointerdown', e => {
+            cv.setPointerCapture(e.pointerId);
+            isDrawing = true;
+            smoothState.x = smoothState.y = null;
+            dashPhase = 0;
+            airbrushAccumulator = 0;
+
+            lastPos = getPosition(e);
+            lastTime = performance.now();
+            lastSpeed = 0;
+
+            snapshot();
+
+            if (ui.mode.value === 'water') {
+                addWaterPigment(lastPos.x, lastPos.y, +ui.size.value / 2, fg, +ui.alpha.value / 100);
+                renderWater();
+                redraw();
+            } else if (ui.mode.value === 'pixel') {
+                pctx.fillStyle = `rgba(${fg.r},${fg.g},${fg.b},${+ui.alpha.value / 100})`;
+                pctx.fillRect(lastPos.x, lastPos.y, 1, 1);
+                redraw();
+            } else {
+                paintSegment(lastPos, lastPos, e);
+                redraw();
+            }
+
+            cv.classList.add('drawing');
+            ui.cursor.style.display = 'none';
+        });
+
+        cv.addEventListener('pointermove', e => {
+            const pos = getPosition(e);
+
+            // Update cursor preview
+            if (!isDrawing) {
+                const size = +ui.size.value;
+                ui.cursor.style.width = size + 'px';
+                ui.cursor.style.height = size + 'px';
+                ui.cursor.style.left = (pos.x - size / 2) + 'px';
+                ui.cursor.style.top = (pos.y - size / 2) + 'px';
+                ui.cursor.style.display = 'block';
+            }
+
+            if (!isDrawing) return;
+
+            paintSegment(lastPos, pos, e);
+            lastPos = pos;
+            redraw();
+        });
+
+        cv.addEventListener('pointerup', () => {
+            isDrawing = false;
+            cv.classList.remove('drawing');
+            ui.cursor.style.display = 'block';
+        });
+
+        cv.addEventListener('pointerleave', () => {
+            ui.cursor.style.display = 'none';
+        });
+
+        // ===== Animation Loop =====
+        let lastTickTime = performance.now();
+        let waterSteps = 0;
+
+        function tick() {
+            const now = performance.now();
+            const dt = now - lastTickTime;
+
+            // Water diffusion
+            if (ui.mode.value === 'water') {
+                const stepsPerSecond = 30;
+                waterSteps += (dt / 1000) * stepsPerSecond;
+
+                while (waterSteps >= 1) {
+                    diffuseWater(+ui.diff.value);
+                    waterSteps -= 1;
+                }
+
+                if (waterSteps > 0) {
+                    renderWater();
+                    redraw();
+                }
+            }
+
+            // Airbrush continuous spray
+            if (isDrawing && ui.mode.value === 'airbrush' && lastPos) {
+                const flow = +ui.flow.value;
+                const rate = 20 + flow * 140; // stamps per second
+                airbrushAccumulator += rate * (dt / 1000);
+
+                while (airbrushAccumulator >= 1) {
+                    const size = +ui.size.value;
+                    const alpha = +ui.alpha.value / 100;
+                    const hardness = +ui.hard.value;
+
+                    stampSoftCircle(
+                        lastPos.x,
+                        lastPos.y,
+                        size * 0.5,
+                        hardness,
+                        fg,
+                        alpha * (0.05 + flow * 0.1)
+                    );
+
+                    airbrushAccumulator -= 1;
+                }
+
+                if (airbrushAccumulator > 0) {
+                    redraw();
+                }
+            }
+
+            lastTickTime = now;
+            requestAnimationFrame(tick);
+        }
+
+        requestAnimationFrame(tick);
+
+        // ===== Controls =====
+        ui.undo.addEventListener('click', undo);
+        ui.redo.addEventListener('click', redo);
+        ui.clear.addEventListener('click', () => {
+            snapshot();
+            clearCanvas();
+        });
+
+        ui.save.addEventListener('click', () => {
+            redraw();
+            const link = document.createElement('a');
+            link.href = cv.toDataURL('image/png');
+            link.download = `brush_lab_${Date.now()}.png`;
+            link.click();
+        });
+
+        ui.color.addEventListener('input', () => {
+            fg = hexToRgb(ui.color.value);
+        });
+
+        ui.bg.addEventListener('input', () => {
+            bg = hexToRgb(ui.bg.value);
+            redraw();
+        });
+
+        ui.texScale.addEventListener('input', () => {
+            buildTextures();
+        });
+
+        ui.mode.addEventListener('change', () => {
+            updateCode();
+            const modeNames = {
+                'bitmap': 'ハード円',
+                'soft': 'ソフトエッジ',
+                'pressure': '筆圧/速度',
+                'texture': 'テクスチャ',
+                'particles': 'パーティクル',
+                'water': '水彩拡散',
+                'airbrush': 'エアブラシ',
+                'eraser': '消しゴム',
+                'smudge': 'スマッジ',
+                'bristle': 'ブリッスル',
+                'dual': 'デュアル',
+                'paperh': '紙高さ',
+                'dash': 'ダッシュ',
+                'pixel': 'ピクセル'
+            };
+            ui.modeInfo.textContent = modeNames[ui.mode.value] || ui.mode.value;
+        });
+
+        ui.copy.addEventListener('click', () => {
+            navigator.clipboard?.writeText(ui.code.textContent).then(() => {
+                ui.copy.textContent = 'Copied!';
+                setTimeout(() => ui.copy.textContent = 'Copy Code', 1500);
+            });
+        });
+
+        ui.toggle.addEventListener('click', () => {
+            $('#codeWrap').classList.toggle('hidden');
+        });
+
+        // ===== Code Display =====
+        const CODE = {
+            'bitmap': `// Hard Circle Stamp (Bitmap-like)
+function stampHardCircle(x, y, radius, color, alpha) {
+  ctx.fillStyle = \`rgba(\${color.r},\${color.g},\${color.b},\${alpha})\`;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// Simple path interpolation
+pathStamp(start, end, spacing, (x, y) => {
+  stampHardCircle(x, y, brushSize/2, color, opacity);
+});`,
+
+            'soft': `// Soft Edge Brush (Distance-based Falloff)
+function stampSoftCircle(x, y, radius, hardness, color, alpha) {
+  // Sample pixels in bounding box
+  const imageData = ctx.getImageData(x-r, y-r, r*2, r*2);
+  
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const distance = Math.hypot(dx, dy);
+      if (distance > radius) continue;
+      
+      // Falloff calculation: t = (1 - dist/radius)^k
+      const t = 1 - distance / radius;
+      const falloff = Math.pow(t, lerp(4, 0.5, hardness));
+      
+      // Alpha blending (source-over)
+      const srcAlpha = falloff * alpha;
+      blend(pixel, color, srcAlpha);
+    }
+  }
+}`,
+
+            'pressure': `// Pressure & Velocity Responsive
+function paintWithDynamics(x, y, pressure, velocity) {
+  // Size modulation
+  const size = baseSize * lerp(0.3, 1.2, pressure + velocityCoeff * velocity);
+  
+  // Opacity modulation
+  const opacity = baseOpacity * clamp(pressure * 1.1, 0.1, 1);
+  
+  // Fallback: estimate pressure from velocity if not available
+  if (!pressure) {
+    pressure = clamp(1 / (1 + 5 * velocity), 0.1, 1);
+  }
+  
+  stampSoftCircle(x, y, size/2, hardness, color, opacity);
+}`,
+
+            'texture': `// Texture Multiplication
+function samplePaperTexture(x, y) {
+  // Tiled noise texture sampling
+  const tx = (x % textureSize) / scale;
+  const ty = (y % textureSize) / scale;
+  return textureData[ty * textureSize + tx] / 255; // 0..1
+}
+
+function stampWithTexture(x, y, radius, color, baseAlpha) {
+  const textureValue = samplePaperTexture(x, y);
+  const modulatedAlpha = baseAlpha * textureValue;
+  stampSoftCircle(x, y, radius, 0.6, color, modulatedAlpha);
+}`,
+
+            'particles': `// Particle Scattering
+function scatterParticles(x, y, count, jitterRadius, particleSize, color, alpha) {
+  for (let i = 0; i < count; i++) {
+    // Random polar coordinates
+    const angle = Math.random() * Math.PI * 2;
+    const distance = Math.random() * jitterRadius;
+    
+    const px = x + Math.cos(angle) * distance;
+    const py = y + Math.sin(angle) * distance;
+    
+    // Vary size and opacity per particle
+    const size = particleSize * (0.5 + Math.random() * 0.5);
+    const opacity = alpha * (0.7 + Math.random() * 0.3);
+    
+    stampSoftCircle(px, py, size, 0.3, color, opacity);
+  }
+}`,
+
+            'water': `// Watercolor Diffusion (Low-res Grid)
+// Step 1: Add pigment to water grid
+function addPigment(x, y, radius, color, alpha) {
+  const gridX = Math.floor(x / gridScale);
+  const gridY = Math.floor(y / gridScale);
+  const gridRadius = radius / gridScale;
+  
+  for (let dy = -gridRadius; dy <= gridRadius; dy++) {
+    for (let dx = -gridRadius; dx <= gridRadius; dx++) {
+      const dist = Math.hypot(dx, dy);
+      if (dist > gridRadius) continue;
+      
+      const weight = 1 - dist / gridRadius;
+      waterGrid[gridY + dy][gridX + dx].r += color.r * alpha * weight;
+      waterGrid[gridY + dy][gridX + dx].g += color.g * alpha * weight;
+      waterGrid[gridY + dy][gridX + dx].b += color.b * alpha * weight;
+      waterGrid[gridY + dy][gridX + dx].a += alpha * weight;
+    }
+  }
+}
+
+// Step 2: Diffuse using Laplacian
+function diffuseWater(rate) {
+  for (let y = 1; y < gridHeight - 1; y++) {
+    for (let x = 1; x < gridWidth - 1; x++) {
+      const laplacian = (
+        grid[y-1][x] + grid[y+1][x] + 
+        grid[y][x-1] + grid[y][x+1] - 
+        4 * grid[y][x]
+      );
+      gridTemp[y][x] = grid[y][x] + rate * laplacian;
+    }
+  }
+  
+  // Paper absorption
+  for (let y = 0; y < gridHeight; y++) {
+    for (let x = 0; x < gridWidth; x++) {
+      const absorption = (1 - samplePaper(x, y)) * 0.02;
+      gridTemp[y][x].a = Math.max(0, gridTemp[y][x].a - absorption);
+    }
+  }
+  
+  swap(grid, gridTemp);
+}
+
+// Step 3: Upsample to canvas
+function renderWater() {
+  for (let y = 0; y < canvasHeight; y++) {
+    for (let x = 0; x < canvasWidth; x++) {
+      const gridX = x / gridScale;
+      const gridY = y / gridScale;
+      
+      // Bilinear interpolation from grid
+      const color = bilinearSample(waterGrid, gridX, gridY);
+      
+      // Alpha blend with canvas
+      blendPixel(x, y, color);
+    }
+  }
+}`,
+
+            'airbrush': `// Airbrush (Time-based Flow)
+let accumulator = 0;
+
+function airbrushTick(dt, position) {
+  const flow = 0.5; // 0..1
+  const rate = 20 + flow * 140; // stamps per second
+  
+  accumulator += rate * dt;
+  
+  while (accumulator >= 1) {
+    // Spray even when stationary
+    stampSoftCircle(
+      position.x,
+      position.y,
+      brushSize * 0.5,
+      hardness,
+      color,
+      opacity * (0.05 + flow * 0.15)
+    );
+    accumulator -= 1;
+  }
+}
+
+// Continuous spray on both move and idle`,
+
+            'eraser': `// Eraser Mode
+function erase(x, y, radius, hardness, strength) {
+  // Save current composite operation
+  const prevOp = ctx.globalCompositeOperation;
+  
+  // Set to destination-out for erasing
+  ctx.globalCompositeOperation = 'destination-out';
+  
+  // Use same stamp as drawing brushes
+  stampSoftCircle(x, y, radius, hardness, {r:0,g:0,b:0}, strength);
+  
+  // Restore composite operation
+  ctx.globalCompositeOperation = prevOp;
+}`,
+
+            'smudge': `// Smudge Tool (Advection)
+function smudgeStep(prevPos, currentPos, radius, strength) {
+  // Sample from previous position
+  const sample = ctx.getImageData(
+    prevPos.x - radius,
+    prevPos.y - radius,
+    radius * 2,
+    radius * 2
+  );
+  
+  // Apply at current position with reduced opacity
+  ctx.save();
+  ctx.globalAlpha = strength; // 0..1
+  ctx.putImageData(sample, currentPos.x - radius, currentPos.y - radius);
+  ctx.restore();
+}
+
+// Path interpolation with small steps
+pathStamp(start, end, radius * 0.2, (x, y, t) => {
+  const prevX = lerp(start.x, end.x, Math.max(0, t - 0.01));
+  const prevY = lerp(start.y, end.y, Math.max(0, t - 0.01));
+  smudgeStep({x: prevX, y: prevY}, {x, y}, smudgeRadius, smudgeStrength);
+});`,
+
+            'bristle': `// Bristle Brush (Multiple Fibers)
+function bristleStroke(start, end, bristleCount, baseSize) {
+  // Calculate perpendicular to stroke direction
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const nx = -dy / length; // Normal x
+  const ny = dx / length;  // Normal y
+  
+  pathStamp(start, end, spacing, (x, y) => {
+    for (let i = 0; i < bristleCount; i++) {
+      // Distribute bristles across brush width
+      const t = (i / (bristleCount - 1)) - 0.5; // -0.5 to 0.5
+      const offset = t * baseSize * 0.6;
+      
+      // Add jitter
+      const jitter = (Math.random() - 0.5) * baseSize * 0.1;
+      
+      const bristleX = x + nx * (offset + jitter);
+      const bristleY = y + ny * (offset + jitter);
+      
+      // Vary bristle properties
+      const bristleSize = baseSize * 0.1 * (0.7 + Math.random() * 0.3);
+      const bristleOpacity = opacity * (0.8 + Math.random() * 0.2);
+      
+      stampSoftCircle(bristleX, bristleY, bristleSize, 0.8, color, bristleOpacity);
+    }
+  });
+}`,
+
+            'dual': `// Dual Brush (Texture Combination)
+function dualBrushStamp(x, y, primarySize, secondarySize) {
+  // Primary brush
+  stampSoftCircle(x, y, primarySize, hardness, color, opacity);
+  
+  // Secondary brush with multiply blend
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  
+  // Add jitter to secondary
+  const jitter = primarySize * 0.3;
+  const angle = Math.random() * Math.PI * 2;
+  const offsetX = Math.cos(angle) * Math.random() * jitter;
+  const offsetY = Math.sin(angle) * Math.random() * jitter;
+  
+  stampSoftCircle(
+    x + offsetX,
+    y + offsetY,
+    secondarySize,
+    hardness + 0.2,
+    color,
+    opacity * 0.7
+  );
+  
+  ctx.restore();
+}`,
+
+            'paperh': `// Paper Height Map (Absorption)
+function sampleHeightMap(x, y) {
+  // Sample from grayscale height texture
+  return heightTexture[y * textureWidth + x] / 255; // 0..1
+}
+
+function paintWithHeightAbsorption(x, y, radius, color, baseAlpha) {
+  const height = sampleHeightMap(x, y);
+  const absorptionFactor = 0.4;
+  
+  // Higher areas absorb less paint
+  const modulatedAlpha = baseAlpha * clamp(1 - absorptionFactor * height, 0, 1);
+  
+  stampSoftCircle(x, y, radius, hardness, color, modulatedAlpha);
+}`,
+
+            'dash': `// Dash/Hatch Pattern
+let dashPhase = 0;
+
+function dashStroke(start, end, period, duty, hatchAngle) {
+  pathStamp(start, end, spacing, (x, y) => {
+    // Update phase based on distance traveled
+    dashPhase = (dashPhase + spacing) % period;
+    
+    // Only draw during "on" phase
+    if (dashPhase < period * duty) {
+      // Draw hatch line segment
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(hatchAngle * Math.PI / 180
+     ctx.fillStyle = \`rgba(\${color.r},\${color.g},\${color.b},\${alpha})\`;
+     ctx.fillRect(-brushSize/2, -2, brushSize, 4);
+     
+     ctx.restore();
+   }
+ });
+}`,
+
+            'pixel': `// Pixel-Perfect 1px Line (Bresenham)
+function bresenhamLine(x0, y0, x1, y1, color, alpha) {
+ // Convert to integer coordinates
+ x0 = Math.floor(x0);
+ y0 = Math.floor(y0);
+ x1 = Math.floor(x1);
+ y1 = Math.floor(y1);
+ 
+ const dx = Math.abs(x1 - x0);
+ const dy = Math.abs(y1 - y0);
+ const sx = x0 < x1 ? 1 : -1;
+ const sy = y0 < y1 ? 1 : -1;
+ let err = dx - dy;
+ 
+ while (true) {
+   // Set pixel at integer coordinates
+   ctx.fillStyle = \`rgba(\${color.r},\${color.g},\${color.b},\${alpha})\`;
+   ctx.fillRect(x0, y0, 1, 1);
+   
+   if (x0 === x1 && y0 === y1) break;
+   
+   const e2 = 2 * err;
+   if (e2 > -dy) {
+     err -= dy;
+     x0 += sx;
+   }
+   if (e2 < dx) {
+     err += dx;
+     y0 += sy;
+   }
+ }
+}`
+        };
+
+        function updateCode() {
+            ui.code.textContent = CODE[ui.mode.value] || '// No implementation details available';
+        }
+
+        // ===== Initialization =====
+        function init() {
+            buildTextures();
+            initWater();
+            resize();
+            updateCode();
+            updateValueDisplays();
+            redraw();
+        }
+
+        // Start the application
+        init();
+    </script>
+</body>
+
+</html>
