@@ -1,1293 +1,2056 @@
-%%html
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
-
-<head>
+  <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pen Tool Algorithm Lab - Complete Edition</title>
     <style>
-        :root {
-            --panel: 320px;
-            --gap: 10px;
-            --codeH: 280px;
-        }
+      :root {
+        --panel: 320px;
+        --gap: 10px;
+        --codeH: 280px;
+      }
 
-        * {
-            box-sizing: border-box;
-        }
+      * {
+        box-sizing: border-box;
+      }
 
-        html,
-        body {
-            margin: 0;
-            height: 100%;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
-        }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto,
+          "Noto Sans JP", sans-serif;
+      }
 
-        body {
-            display: grid;
-            grid-template-columns: var(--panel) 1fr;
-            grid-template-rows: 1fr;
-            gap: var(--gap);
-            padding: var(--gap);
-        }
+      body {
+        display: grid;
+        grid-template-columns: var(--panel) 1fr;
+        grid-template-rows: 1fr;
+        gap: var(--gap);
+        padding: var(--gap);
+      }
 
-        #left {
-            display: flex;
-            flex-direction: column;
-            gap: var(--gap);
-            overflow-y: auto;
-            max-height: 100%;
-        }
+      #left {
+        display: flex;
+        flex-direction: column;
+        gap: var(--gap);
+        overflow-y: auto;
+        max-height: 100%;
+      }
 
-        fieldset {
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            padding: 10px;
-        }
+      fieldset {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 10px;
+      }
 
-        fieldset legend {
-            font-weight: 600;
-            padding: 0 6px;
-        }
+      fieldset legend {
+        font-weight: 600;
+        padding: 0 6px;
+      }
 
-        label {
-            display: grid;
-            grid-template-columns: 1fr auto;
-            align-items: center;
-            gap: 8px;
-            margin: 6px 0;
-            font-size: 13px;
-        }
+      label {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 0;
+        font-size: 13px;
+      }
 
-        input[type="range"] {
-            width: 140px;
-        }
+      input[type="range"] {
+        width: 140px;
+      }
 
-        select {
-            font-size: 12px;
-        }
+      select {
+        font-size: 12px;
+      }
 
-        #right {
-            display: grid;
-            grid-template-rows: auto 1fr auto;
-            gap: var(--gap);
-            min-width: 480px;
-        }
+      #right {
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: var(--gap);
+        min-width: 480px;
+      }
 
-        #toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-        }
+      #toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
 
-        #toolbar>* {
-            height: 32px;
-        }
+      #toolbar > * {
+        height: 32px;
+      }
 
-        #canvasWrap {
-            position: relative;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            overflow: hidden;
-            min-height: 360px;
-        }
+      #canvasWrap {
+        position: relative;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        overflow: hidden;
+        min-height: 360px;
+      }
 
-        canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-            background: #fff;
-            cursor: crosshair;
-            touch-action: none;
-        }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        background: #fff;
+        cursor: crosshair;
+        touch-action: none;
+      }
 
-        #codeWrap {
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            overflow: hidden;
-        }
+      #codeWrap {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        overflow: hidden;
+      }
 
-        #codeHead {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 6px 10px;
-            background: #f7f7f7;
-            border-bottom: 1px solid #eee;
-        }
+      #codeHead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 10px;
+        background: #f7f7f7;
+        border-bottom: 1px solid #eee;
+      }
 
-        #code {
-            height: var(--codeH);
-            margin: 0;
-            padding: 10px;
-            overflow: auto;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-            font-size: 12px;
-            background: #0f172a;
-            color: #e2e8f0;
-            tab-size: 2;
-            white-space: pre;
-        }
+      #code {
+        height: var(--codeH);
+        margin: 0;
+        padding: 10px;
+        overflow: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas,
+          "Liberation Mono", monospace;
+        font-size: 12px;
+        background: #0f172a;
+        color: #e2e8f0;
+        tab-size: 2;
+        white-space: pre;
+      }
 
-        button {
-            padding: 0 10px;
-            border: 1px solid #ccc;
-            background: #fafafa;
-            border-radius: 6px;
-            cursor: pointer;
-        }
+      button {
+        padding: 0 10px;
+        border: 1px solid #ccc;
+        background: #fafafa;
+        border-radius: 6px;
+        cursor: pointer;
+      }
 
-        button:hover {
-            background: #f0f0f0;
-        }
+      button:hover {
+        background: #f0f0f0;
+      }
 
-        #hint {
-            font-size: 12px;
-            color: #666;
-            margin-top: 4px;
-        }
+      #hint {
+        font-size: 12px;
+        color: #666;
+        margin-top: 4px;
+      }
 
-        .row {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
 
-        .hidden {
-            display: none;
-        }
+      .hidden {
+        display: none;
+      }
 
-        .param-group {
-            border-top: 1px solid #eee;
-            margin-top: 8px;
-            padding-top: 8px;
-        }
+      .param-group {
+        border-top: 1px solid #eee;
+        margin-top: 8px;
+        padding-top: 8px;
+      }
 
-        .param-group:first-child {
-            border-top: none;
-            margin-top: 0;
-            padding-top: 0;
-        }
+      .param-group:first-child {
+        border-top: none;
+        margin-top: 0;
+        padding-top: 0;
+      }
     </style>
-</head>
+  </head>
 
-<body>
+  <body>
     <div id="left">
-        <fieldset>
-            <legend>アルゴリズム選択</legend>
-            <label>
-                モード
-                <select id="algo">
-                    <option value="bresenham">1) Bresenham（AAなし直線）</option>
-                    <option value="wu">2) Xiaolin Wu（アンチエイリアス直線）</option>
-                    <option value="round">3) 丸ブラシ（円スタンプ補間）</option>
-                    <option value="ema_brush">4) EMA平滑化＋丸ブラシ</option>
-                    <option value="bezier">5) ベクター（Catmull-Rom→Bezier）</option>
-                    <option value="vector_erase">6) ベクター＋交差消去（近傍分割）</option>
-                    <option value="coverage_aa">7) サブピクセル・カバレッジAA（円スタンプ）</option>
-                    <option value="sdf_brush">8) SDFブラシ（硬さ制御）</option>
-                    <option value="oneeuro_brush">9) One Euro平滑＋丸ブラシ</option>
-                    <option value="kalman_brush">10) カルマン平滑＋丸ブラシ</option>
-                    <option value="cr_centripetal">11) セントリペタルCatmull–Rom→Bezier</option>
-                    <option value="resample_equidistant">12) 等長リサンプリング＋丸ブラシ</option>
-                    <option value="simplify_rdp">13) RDP簡略化（ベクター）</option>
-                    <option value="varwidth">14) 速度→太さ／テーパー</option>
-                    <option value="expand_polygon">15) 面化ストローク（join/miter）</option>
-                    <option value="blend_modes">16) ブレンドモード検証</option>
-                    <option value="circle_aa">17) 円（アンチエイリアス）</option>
-                    <option value="flatten_bezier">18) Bezier適応平坦化→直線描画</option>
-                    <option value="fxaa">19) 事後AA（FXAA）</option>
-                    <option value="tilt_brush">20) 傾き楕円スタンプ</option>
-                    <option value="predict_brush">21) 予測ストローク（lookahead）</option>
-                    <option value="boolean_diff_raster">22) ベクター差集合（ラスタfallback）</option>
-                </select>
-            </label>
-            <div id="hint">ドラッグで描画。コード表示は選択モードに同期します。</div>
-        </fieldset>
+      <fieldset>
+        <legend>アルゴリズム選択</legend>
+        <label>
+          モード
+          <select id="algo">
+            <option value="bresenham">1) Bresenham（AAなし直線）</option>
+            <option value="wu">2) Xiaolin Wu（アンチエイリアス直線）</option>
+            <option value="round">3) 丸ブラシ（円スタンプ補間）</option>
+            <option value="ema_brush">4) EMA平滑化＋丸ブラシ</option>
+            <option value="bezier">5) ベクター（Catmull-Rom→Bezier）</option>
+            <option value="vector_erase">
+              6) ベクター＋交差消去（近傍分割）
+            </option>
+            <option value="coverage_aa">
+              7) サブピクセル・カバレッジAA（円スタンプ）
+            </option>
+            <option value="sdf_brush">8) SDFブラシ（硬さ制御）</option>
+            <option value="oneeuro_brush">9) One Euro平滑＋丸ブラシ</option>
+            <option value="kalman_brush">10) カルマン平滑＋丸ブラシ</option>
+            <option value="cr_centripetal">
+              11) セントリペタルCatmull–Rom→Bezier
+            </option>
+            <option value="resample_equidistant">
+              12) 等長リサンプリング＋丸ブラシ
+            </option>
+            <option value="simplify_rdp">13) RDP簡略化（ベクター）</option>
+            <option value="varwidth">14) 速度→太さ／テーパー</option>
+            <option value="expand_polygon">
+              15) 面化ストローク（join/miter）
+            </option>
+            <option value="blend_modes">16) ブレンドモード検証</option>
+            <option value="circle_aa">17) 円（アンチエイリアス）</option>
+            <option value="flatten_bezier">
+              18) Bezier適応平坦化→直線描画
+            </option>
+            <option value="fxaa">19) 事後AA（FXAA）</option>
+            <option value="tilt_brush">20) 傾き楕円スタンプ</option>
+            <option value="predict_brush">
+              21) 予測ストローク（lookahead）
+            </option>
+            <option value="boolean_diff_raster">
+              22) ベクター差集合（ラスタfallback）
+            </option>
+          </select>
+        </label>
+        <div id="hint">
+          ドラッグで描画。コード表示は選択モードに同期します。
+        </div>
+      </fieldset>
 
-        <fieldset>
-            <legend>共通パラメータ</legend>
-            <div class="param-group">
-                <label>色 <input id="color" type="color" value="#111111" /></label>
-                <label>背景 <input id="bg" type="color" value="#ffffff" /></label>
-                <label>ブラシサイズ <input id="size" type="range" min="1" max="64" step="1" value="12" /></label>
-                <label>スペーシング <input id="spacing" type="range" min="0.1" max="2.0" step="0.1" value="0.6" /></label>
-                <label>消しゴム（ベクター専用） <input id="eraser" type="checkbox" /></label>
-            </div>
+      <fieldset>
+        <legend>共通パラメータ</legend>
+        <div class="param-group">
+          <label>色 <input id="color" type="color" value="#111111" /></label>
+          <label>背景 <input id="bg" type="color" value="#ffffff" /></label>
+          <label
+            >ブラシサイズ
+            <input id="size" type="range" min="1" max="64" step="1" value="12"
+          /></label>
+          <label
+            >スペーシング
+            <input
+              id="spacing"
+              type="range"
+              min="0.1"
+              max="2.0"
+              step="0.1"
+              value="0.6"
+          /></label>
+          <label
+            >消しゴム（ベクター専用） <input id="eraser" type="checkbox"
+          /></label>
+        </div>
 
-            <div class="param-group">
-                <label>EMA α（0..1） <input id="ema" type="range" min="0.00" max="1.00" step="0.01"
-                        value="0.25" /></label>
-                <label>硬さ（SDF） <input id="hardness" type="range" min="0.00" max="1.00" step="0.01"
-                        value="0.75" /></label>
-                <label>サブピクセル数 <input id="samples" type="range" min="1" max="16" step="1" value="8" /></label>
-            </div>
+        <div class="param-group">
+          <label
+            >EMA α（0..1）
+            <input
+              id="ema"
+              type="range"
+              min="0.00"
+              max="1.00"
+              step="0.01"
+              value="0.25"
+          /></label>
+          <label
+            >硬さ（SDF）
+            <input
+              id="hardness"
+              type="range"
+              min="0.00"
+              max="1.00"
+              step="0.01"
+              value="0.75"
+          /></label>
+          <label
+            >サブピクセル数
+            <input
+              id="samples"
+              type="range"
+              min="1"
+              max="16"
+              step="1"
+              value="8"
+          /></label>
+        </div>
 
-            <div class="param-group">
-                <label>等長間隔（px） <input id="resample" type="range" min="1" max="20" step="1" value="6" /></label>
-                <label>RDP ε（px） <input id="rdp" type="range" min="0" max="10" step="0.5" value="2" /></label>
-            </div>
+        <div class="param-group">
+          <label
+            >等長間隔（px）
+            <input
+              id="resample"
+              type="range"
+              min="1"
+              max="20"
+              step="1"
+              value="6"
+          /></label>
+          <label
+            >RDP ε（px）
+            <input id="rdp" type="range" min="0" max="10" step="0.5" value="2"
+          /></label>
+        </div>
 
-            <div class="param-group">
-                <label>最小径（可変幅） <input id="wmin" type="range" min="1" max="64" step="1" value="6" /></label>
-                <label>最大径（可変幅） <input id="wmax" type="range" min="1" max="64" step="1" value="18" /></label>
-                <label>テーパー（px） <input id="taper" type="range" min="0" max="60" step="2" value="20" /></label>
-            </div>
+        <div class="param-group">
+          <label
+            >最小径（可変幅）
+            <input id="wmin" type="range" min="1" max="64" step="1" value="6"
+          /></label>
+          <label
+            >最大径（可変幅）
+            <input id="wmax" type="range" min="1" max="64" step="1" value="18"
+          /></label>
+          <label
+            >テーパー（px）
+            <input id="taper" type="range" min="0" max="60" step="2" value="20"
+          /></label>
+        </div>
 
-            <div class="param-group">
-                <label>OneEuro minCutoff <input id="minCutoff" type="range" min="0.1" max="8" step="0.1"
-                        value="1.0" /></label>
-                <label>OneEuro β <input id="beta" type="range" min="0.0" max="1.5" step="0.05" value="0.3" /></label>
-            </div>
+        <div class="param-group">
+          <label
+            >OneEuro minCutoff
+            <input
+              id="minCutoff"
+              type="range"
+              min="0.1"
+              max="8"
+              step="0.1"
+              value="1.0"
+          /></label>
+          <label
+            >OneEuro β
+            <input
+              id="beta"
+              type="range"
+              min="0.0"
+              max="1.5"
+              step="0.05"
+              value="0.3"
+          /></label>
+        </div>
 
-            <div class="param-group">
-                <label>Kalman R <input id="kR" type="range" min="0.001" max="2" step="0.001" value="0.05" /></label>
-                <label>Kalman Q <input id="kQ" type="range" min="0.001" max="2" step="0.001" value="0.01" /></label>
-            </div>
+        <div class="param-group">
+          <label
+            >Kalman R
+            <input
+              id="kR"
+              type="range"
+              min="0.001"
+              max="2"
+              step="0.001"
+              value="0.05"
+          /></label>
+          <label
+            >Kalman Q
+            <input
+              id="kQ"
+              type="range"
+              min="0.001"
+              max="2"
+              step="0.001"
+              value="0.01"
+          /></label>
+        </div>
 
-            <div class="param-group">
-                <label>join（面化） <select id="join">
-                        <option>miter</option>
-                        <option>round</option>
-                        <option>bevel</option>
-                    </select></label>
-                <label>miterLimit <input id="miter" type="range" min="1" max="20" step="0.5" value="10" /></label>
-                <label>ブレンドモード <select id="blend">
-                        <option value="normal">normal</option>
-                        <option value="multiply">multiply</option>
-                        <option value="screen">screen</option>
-                        <option value="overlay">overlay</option>
-                        <option value="darken">darken</option>
-                        <option value="lighten">lighten</option>
-                    </select></label>
-            </div>
+        <div class="param-group">
+          <label
+            >join（面化）
+            <select id="join">
+              <option>miter</option>
+              <option>round</option>
+              <option>bevel</option>
+            </select></label
+          >
+          <label
+            >miterLimit
+            <input
+              id="miter"
+              type="range"
+              min="1"
+              max="20"
+              step="0.5"
+              value="10"
+          /></label>
+          <label
+            >ブレンドモード
+            <select id="blend">
+              <option value="normal">normal</option>
+              <option value="multiply">multiply</option>
+              <option value="screen">screen</option>
+              <option value="overlay">overlay</option>
+              <option value="darken">darken</option>
+              <option value="lighten">lighten</option>
+            </select></label
+          >
+        </div>
 
-            <div class="param-group">
-                <label>傾き楕円 比a:b <input id="ellipseRatio" type="range" min="1" max="4" step="0.1" value="2.0" /></label>
-                <label>予測lookahead <input id="lookahead" type="range" min="0" max="40" step="1" value="16" /></label>
-                <label>予測leash <input id="leash" type="range" min="0" max="1" step="0.05" value="0.5" /></label>
-            </div>
-        </fieldset>
+        <div class="param-group">
+          <label
+            >傾き楕円 比a:b
+            <input
+              id="ellipseRatio"
+              type="range"
+              min="1"
+              max="4"
+              step="0.1"
+              value="2.0"
+          /></label>
+          <label
+            >予測lookahead
+            <input
+              id="lookahead"
+              type="range"
+              min="0"
+              max="40"
+              step="1"
+              value="16"
+          /></label>
+          <label
+            >予測leash
+            <input
+              id="leash"
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value="0.5"
+          /></label>
+        </div>
+      </fieldset>
 
-        <fieldset>
-            <legend>操作</legend>
-            <div class="row">
-                <button id="clear">全消去</button>
-                <button id="undo">Undo</button>
-                <button id="redo">Redo</button>
-                <button id="savePng">PNG保存</button>
-            </div>
-        </fieldset>
+      <fieldset>
+        <legend>操作</legend>
+        <div class="row">
+          <button id="clear">全消去</button>
+          <button id="undo">Undo</button>
+          <button id="redo">Redo</button>
+          <button id="savePng">PNG保存</button>
+        </div>
+      </fieldset>
     </div>
 
     <div id="right">
-        <div id="toolbar" class="row">
-            <span>キャンバス：ドラッグで描画／ベクターはストローク単位で保持</span>
-        </div>
-        <div id="canvasWrap">
-            <canvas id="cv"></canvas>
-        </div>
+      <div id="toolbar" class="row">
+        <span>キャンバス：ドラッグで描画／ベクターはストローク単位で保持</span>
+      </div>
+      <div id="canvasWrap">
+        <canvas id="cv"></canvas>
+      </div>
 
-        <div id="codeWrap">
-            <div id="codeHead">
-                <strong>選択アルゴリズムの実装コード</strong>
-                <div class="row">
-                    <button id="copyCode">コードをコピー</button>
-                    <button id="toggleCode">表示/非表示</button>
-                </div>
-            </div>
-            <pre id="code"></pre>
+      <div id="codeWrap">
+        <div id="codeHead">
+          <strong>選択アルゴリズムの実装コード</strong>
+          <div class="row">
+            <button id="copyCode">コードをコピー</button>
+            <button id="toggleCode">表示/非表示</button>
+          </div>
         </div>
+        <pre id="code"></pre>
+      </div>
     </div>
 
     <script>
-        'use strict';
+      "use strict";
 
-        // =============== Utility ===============
-        const dpr = () => window.devicePixelRatio || 1;
-        const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-        const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-        function hexToRgb(hex) {
-            const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-            return m ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) } : { r: 0, g: 0, b: 0 };
+      // =============== Utility ===============
+      const dpr = () => window.devicePixelRatio || 1;
+      const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      function hexToRgb(hex) {
+        const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return m
+          ? {
+              r: parseInt(m[1], 16),
+              g: parseInt(m[2], 16),
+              b: parseInt(m[3], 16),
+            }
+          : { r: 0, g: 0, b: 0 };
+      }
+      function rgba(r, g, b, a = 255) {
+        return { r, g, b, a };
+      }
+
+      // =============== State ===============
+      const cv = document.getElementById("cv");
+      const ctx = cv.getContext("2d");
+      let W = 0,
+        H = 0; // CSS pixels
+
+      // Raster backbuffer for high DPI support
+      const _rb = document.createElement("canvas");
+      const _rbctx = _rb.getContext("2d", { willReadFrequently: true });
+
+      const ui = {
+        algo: document.getElementById("algo"),
+        color: document.getElementById("color"),
+        bg: document.getElementById("bg"),
+        size: document.getElementById("size"),
+        spacing: document.getElementById("spacing"),
+        ema: document.getElementById("ema"),
+        eraser: document.getElementById("eraser"),
+        clear: document.getElementById("clear"),
+        undo: document.getElementById("undo"),
+        redo: document.getElementById("redo"),
+        savePng: document.getElementById("savePng"),
+        code: document.getElementById("code"),
+        copyCode: document.getElementById("copyCode"),
+        toggleCode: document.getElementById("toggleCode"),
+        codeWrap: document.getElementById("codeWrap"),
+        join: document.getElementById("join"),
+        blend: document.getElementById("blend"),
+      };
+
+      const state = {
+        algo: ui.algo.value,
+        color: hexToRgb(ui.color.value),
+        bg: hexToRgb(ui.bg.value),
+        size: +ui.size.value,
+        spacing: +ui.spacing.value,
+        emaA: +ui.ema.value,
+        eraser: ui.eraser.checked,
+        down: false,
+        last: null,
+        emaPt: null,
+        rasterImg: null,
+        strokes: [],
+        history: [],
+        redoStack: [],
+        hardness: +document.getElementById("hardness").value,
+        samples: +document.getElementById("samples").value,
+        resample: +document.getElementById("resample").value,
+        rdp: +document.getElementById("rdp").value,
+        wmin: +document.getElementById("wmin").value,
+        wmax: +document.getElementById("wmax").value,
+        taper: +document.getElementById("taper").value,
+        minCutoff: +document.getElementById("minCutoff").value,
+        beta: +document.getElementById("beta").value,
+        kR: +document.getElementById("kR").value,
+        kQ: +document.getElementById("kQ").value,
+        join: document.getElementById("join").value,
+        miter: +document.getElementById("miter").value,
+        blend: document.getElementById("blend").value,
+        ellipseRatio: +document.getElementById("ellipseRatio").value,
+        lookahead: +document.getElementById("lookahead").value,
+        leash: +document.getElementById("leash").value,
+      };
+
+      function resize() {
+        const wrap = document.getElementById("canvasWrap");
+        const rect = wrap.getBoundingClientRect();
+        W = Math.max(480, Math.floor(rect.width));
+        H = Math.max(320, Math.floor(rect.height));
+        const scale = dpr();
+        cv.width = Math.floor(W * scale);
+        cv.height = Math.floor(H * scale);
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+        // Setup raster backbuffer
+        _rb.width = W;
+        _rb.height = H;
+        _rbctx.setTransform(1, 0, 0, 1, 0, 0);
+        state.rasterImg = _rbctx.createImageData(W, H);
+
+        clearAll();
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // =============== Undo/Redo ===============
+      const MAXH = 50;
+      function snapshot() {
+        const rasterCopy = new ImageData(
+          new Uint8ClampedArray(state.rasterImg.data),
+          state.rasterImg.width,
+          state.rasterImg.height
+        );
+        const vecCopy = JSON.parse(JSON.stringify(state.strokes));
+        state.history.push({ raster: rasterCopy, strokes: vecCopy });
+        if (state.history.length > MAXH) state.history.shift();
+        state.redoStack.length = 0;
+      }
+
+      function undo() {
+        if (!state.history.length) return;
+        const cur = { raster: state.rasterImg, strokes: state.strokes };
+        state.redoStack.push(cur);
+        const prev = state.history.pop();
+        state.rasterImg = new ImageData(
+          new Uint8ClampedArray(prev.raster.data),
+          prev.raster.width,
+          prev.raster.height
+        );
+        state.strokes = prev.strokes;
+        redrawAll();
+      }
+
+      function redo() {
+        if (!state.redoStack.length) return;
+        const cur = { raster: state.rasterImg, strokes: state.strokes };
+        state.history.push(cur);
+        const next = state.redoStack.pop();
+        state.rasterImg = new ImageData(
+          new Uint8ClampedArray(next.raster.data),
+          next.raster.width,
+          next.raster.height
+        );
+        state.strokes = next.strokes;
+        redrawAll();
+      }
+
+      ui.undo.addEventListener("click", undo);
+      ui.redo.addEventListener("click", redo);
+
+      // =============== Clear & Save ===============
+      function clearAll() {
+        const { r, g, b } = state.bg;
+        for (let i = 0; i < state.rasterImg.data.length; i += 4) {
+          state.rasterImg.data[i] = r;
+          state.rasterImg.data[i + 1] = g;
+          state.rasterImg.data[i + 2] = b;
+          state.rasterImg.data[i + 3] = 255;
         }
-        function rgba(r, g, b, a = 255) { return { r, g, b, a }; }
+        state.strokes.length = 0;
+        redrawAll();
+      }
 
-        // =============== State ===============
-        const cv = document.getElementById('cv');
-        const ctx = cv.getContext('2d');
-        let W = 0, H = 0; // CSS pixels
+      ui.clear.addEventListener("click", () => {
+        snapshot();
+        clearAll();
+      });
 
-        // Raster backbuffer for high DPI support
-        const _rb = document.createElement('canvas');
-        const _rbctx = _rb.getContext('2d', { willReadFrequently: true });
+      ui.savePng.addEventListener("click", () => {
+        redrawAll();
+        const a = document.createElement("a");
+        a.href = cv.toDataURL("image/png");
+        a.download = "penlab.png";
+        a.click();
+      });
 
-        const ui = {
-            algo: document.getElementById('algo'),
-            color: document.getElementById('color'),
-            bg: document.getElementById('bg'),
-            size: document.getElementById('size'),
-            spacing: document.getElementById('spacing'),
-            ema: document.getElementById('ema'),
-            eraser: document.getElementById('eraser'),
-            clear: document.getElementById('clear'),
-            undo: document.getElementById('undo'),
-            redo: document.getElementById('redo'),
-            savePng: document.getElementById('savePng'),
-            code: document.getElementById('code'),
-            copyCode: document.getElementById('copyCode'),
-            toggleCode: document.getElementById('toggleCode'),
-            codeWrap: document.getElementById('codeWrap'),
-            join: document.getElementById('join'),
-            blend: document.getElementById('blend'),
+      // =============== Drawing Primitives ===============
+      function putRaster() {
+        _rbctx.putImageData(state.rasterImg, 0, 0);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        const scale = dpr();
+        ctx.drawImage(
+          _rb,
+          0,
+          0,
+          W,
+          H,
+          0,
+          0,
+          Math.floor(W * scale),
+          Math.floor(H * scale)
+        );
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      }
+
+      function redrawAll() {
+        putRaster();
+        if (state.algo === "cr_centripetal") {
+          for (const s of state.strokes) {
+            drawStrokeCR_Centripetal(ctx, s.points, s.size, s.color);
+          }
+          return;
+        }
+        drawAllVectorStrokes();
+      }
+
+      // Alpha blend
+      function blendPixel(img, x, y, col) {
+        if (x < 0 || y < 0 || x >= img.width || y >= img.height) return;
+        const i = (y * img.width + x) * 4;
+        const r0 = img.data[i],
+          g0 = img.data[i + 1],
+          b0 = img.data[i + 2],
+          a0 = img.data[i + 3] / 255;
+        const a1 = (col.a ?? 255) / 255;
+        const outA = a1 + a0 * (1 - a1);
+        const outR = Math.round(
+          (col.r * a1 + r0 * a0 * (1 - a1)) / (outA || 1)
+        );
+        const outG = Math.round(
+          (col.g * a1 + g0 * a0 * (1 - a1)) / (outA || 1)
+        );
+        const outB = Math.round(
+          (col.b * a1 + b0 * a0 * (1 - a1)) / (outA || 1)
+        );
+        img.data[i] = outR;
+        img.data[i + 1] = outG;
+        img.data[i + 2] = outB;
+        img.data[i + 3] = Math.round(outA * 255);
+      }
+
+      // 1) Bresenham
+      function drawLineBresenham(img, x0, y0, x1, y1, col) {
+        x0 |= 0;
+        y0 |= 0;
+        x1 |= 0;
+        y1 |= 0;
+        const dx = Math.abs(x1 - x0),
+          sx = x0 < x1 ? 1 : -1;
+        const dy = -Math.abs(y1 - y0),
+          sy = y0 < y1 ? 1 : -1;
+        let err = dx + dy;
+        while (true) {
+          blendPixel(img, x0, y0, col);
+          if (x0 === x1 && y0 === y1) break;
+          const e2 = 2 * err;
+          if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+          }
+          if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+          }
+        }
+      }
+
+      // 2) Xiaolin Wu
+      function drawLineWu(img, x0, y0, x1, y1, col) {
+        // Handle vertical lines
+        if (Math.abs(x1 - x0) < 0.001) {
+          const x = Math.round(x0);
+          let y = Math.min(y0, y1),
+            yend = Math.max(y0, y1);
+          for (; y <= yend; y++) {
+            blendPixel(img, x, Math.floor(y), { ...col, a: 255 });
+          }
+          return;
+        }
+
+        function ipart(x) {
+          return Math.floor(x);
+        }
+        function round(x) {
+          return Math.round(x);
+        }
+        function fpart(x) {
+          return x - Math.floor(x);
+        }
+        function rfpart(x) {
+          return 1 - fpart(x);
+        }
+
+        const steep = Math.abs(y1 - y0) > Math.abs(x1 - x0);
+        if (steep) {
+          [x0, y0] = [y0, x0];
+          [x1, y1] = [y1, x1];
+        }
+        if (x0 > x1) {
+          [x0, x1] = [x1, x0];
+          [y0, y1] = [y1, y0];
+        }
+
+        const dx = x1 - x0,
+          dy = y1 - y0,
+          grad = dx === 0 ? 1 : dy / dx;
+
+        let xend = Math.round(x0);
+        let yend = y0 + grad * (xend - x0);
+        let xgap = rfpart(x0 + 0.5);
+        let xpxl1 = xend;
+        let ypxl1 = ipart(yend);
+        const c1a = Math.round(rfpart(yend) * xgap * 255);
+        const c1b = Math.round(fpart(yend) * xgap * 255);
+        if (steep) {
+          blendPixel(img, ypxl1, xpxl1, { ...col, a: c1a });
+          blendPixel(img, ypxl1 + 1, xpxl1, { ...col, a: c1b });
+        } else {
+          blendPixel(img, xpxl1, ypxl1, { ...col, a: c1a });
+          blendPixel(img, xpxl1, ypxl1 + 1, { ...col, a: c1b });
+        }
+        let intery = yend + grad;
+
+        xend = Math.round(x1);
+        yend = y1 + grad * (xend - x1);
+        xgap = fpart(x1 + 0.5);
+        const xpxl2 = xend;
+        const ypxl2 = ipart(yend);
+
+        for (let x = xpxl1 + 1; x <= xpxl2 - 1; x++) {
+          const a1 = Math.round(rfpart(intery) * 255);
+          const a2 = Math.round(fpart(intery) * 255);
+          if (steep) {
+            blendPixel(img, ipart(intery), x, { ...col, a: a1 });
+            blendPixel(img, ipart(intery) + 1, x, { ...col, a: a2 });
+          } else {
+            blendPixel(img, x, ipart(intery), { ...col, a: a1 });
+            blendPixel(img, x, ipart(intery) + 1, { ...col, a: a2 });
+          }
+          intery += grad;
+        }
+
+        const c2a = Math.round(rfpart(yend) * xgap * 255);
+        const c2b = Math.round(fpart(yend) * xgap * 255);
+        if (steep) {
+          blendPixel(img, ypxl2, xpxl2, { ...col, a: c2a });
+          blendPixel(img, ypxl2 + 1, xpxl2, { ...col, a: c2b });
+        } else {
+          blendPixel(img, xpxl2, ypxl2, { ...col, a: c2a });
+          blendPixel(img, xpxl2, ypxl2 + 1, { ...col, a: c2b });
+        }
+      }
+
+      // 3) Round brush - raster version
+      function stampCircleRaster(img, cx, cy, size, color, subDivisions = 1) {
+        const r = size * 0.5,
+          r2 = r * r;
+        const x0 = Math.max(0, Math.floor(cx - r)),
+          x1 = Math.min(img.width - 1, Math.ceil(cx + r));
+        const y0 = Math.max(0, Math.floor(cy - r)),
+          y1 = Math.min(img.height - 1, Math.ceil(cy + r));
+
+        const subPixelSteps = Math.max(1, subDivisions | 0); // ← s の正しい命名
+        const invSamples = 1 / (subPixelSteps * subPixelSteps);
+
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            let hit = 0;
+            for (let j = 0; j < subPixelSteps; j++) {
+              for (let i = 0; i < subPixelSteps; i++) {
+                const px = x + (i + 0.5) / subPixelSteps;
+                const py = y + (j + 0.5) / subPixelSteps;
+                const dx = px - cx,
+                  dy = py - cy;
+                if (dx * dx + dy * dy <= r2) hit++;
+              }
+            }
+            if (hit > 0) {
+              const a = Math.round(255 * hit * invSamples);
+              blendPixel(img, x, y, { ...color, a });
+            }
+          }
+        }
+      }
+
+      // ストローク：区間を等間隔で補間して、上のスタンプを連打
+      function strokeStampedRaster(img, p0, p1, size, spacing, color) {
+        const d = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        const step = Math.max(1e-6, spacing * size * 0.5); // 間隔（UIのspacing×サイズ由来）
+        const n = Math.max(1, Math.floor(d / step));
+        for (let i = 0; i <= n; i++) {
+          const t = i / n;
+          const x = p0.x + (p1.x - p0.x) * t;
+          const y = p0.y + (p1.y - p0.y) * t;
+          stampCircleRaster(img, x, y, size, color);
+        }
+      }
+
+      // 4) EMA
+      function ema(prevPt, curPt, alpha) {
+        if (!prevPt) return { ...curPt };
+        return {
+          x: prevPt.x * (1 - alpha) + curPt.x * alpha,
+          y: prevPt.y * (1 - alpha) + curPt.y * alpha,
         };
+      }
 
-        const state = {
-            algo: ui.algo.value,
-            color: hexToRgb(ui.color.value),
-            bg: hexToRgb(ui.bg.value),
-            size: +ui.size.value,
-            spacing: +ui.spacing.value,
-            emaA: +ui.ema.value,
-            eraser: ui.eraser.checked,
-            down: false,
-            last: null,
-            emaPt: null,
-            rasterImg: null,
-            strokes: [],
-            history: [],
-            redoStack: [],
-            hardness: +document.getElementById('hardness').value,
-            samples: +document.getElementById('samples').value,
-            resample: +document.getElementById('resample').value,
-            rdp: +document.getElementById('rdp').value,
-            wmin: +document.getElementById('wmin').value,
-            wmax: +document.getElementById('wmax').value,
-            taper: +document.getElementById('taper').value,
-            minCutoff: +document.getElementById('minCutoff').value,
-            beta: +document.getElementById('beta').value,
-            kR: +document.getElementById('kR').value,
-            kQ: +document.getElementById('kQ').value,
-            join: document.getElementById('join').value,
-            miter: +document.getElementById('miter').value,
-            blend: document.getElementById('blend').value,
-            ellipseRatio: +document.getElementById('ellipseRatio').value,
-            lookahead: +document.getElementById('lookahead').value,
-            leash: +document.getElementById('leash').value,
-        };
-
-        function resize() {
-            const wrap = document.getElementById('canvasWrap');
-            const rect = wrap.getBoundingClientRect();
-            W = Math.max(480, Math.floor(rect.width));
-            H = Math.max(320, Math.floor(rect.height));
-            const scale = dpr();
-            cv.width = Math.floor(W * scale);
-            cv.height = Math.floor(H * scale);
-            ctx.setTransform(scale, 0, 0, scale, 0, 0);
-
-            // Setup raster backbuffer
-            _rb.width = W;
-            _rb.height = H;
-            _rbctx.setTransform(1, 0, 0, 1, 0, 0);
-            state.rasterImg = _rbctx.createImageData(W, H);
-
-            clearAll();
+      // 5) Vector rendering
+      function drawStrokeCR(ctx, pts, width, color) {
+        if (pts.length < 2) return;
+        ctx.strokeStyle = `rgb(${color.r},${color.g},${color.b})`;
+        ctx.lineWidth = width;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        if (pts.length === 2) {
+          ctx.lineTo(pts[1].x, pts[1].y);
+          ctx.stroke();
+          return;
         }
-
-        window.addEventListener('resize', resize);
-        resize();
-
-        // =============== Undo/Redo ===============
-        const MAXH = 50;
-        function snapshot() {
-            const rasterCopy = new ImageData(new Uint8ClampedArray(state.rasterImg.data), state.rasterImg.width, state.rasterImg.height);
-            const vecCopy = JSON.parse(JSON.stringify(state.strokes));
-            state.history.push({ raster: rasterCopy, strokes: vecCopy });
-            if (state.history.length > MAXH) state.history.shift();
-            state.redoStack.length = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i - 1] || pts[i];
+          const p1 = pts[i];
+          const p2 = pts[i + 1];
+          const p3 = pts[i + 2] || p2;
+          const c1x = p1.x + (p2.x - p0.x) / 6;
+          const c1y = p1.y + (p2.y - p0.y) / 6;
+          const c2x = p2.x - (p3.x - p1.x) / 6;
+          const c2y = p2.y - (p3.y - p1.y) / 6;
+          ctx.bezierCurveTo(c1x, c1y, c2x, c2y, p2.x, p2.y);
         }
+        ctx.stroke();
+      }
 
-        function undo() {
-            if (!state.history.length) return;
-            const cur = { raster: state.rasterImg, strokes: state.strokes };
-            state.redoStack.push(cur);
-            const prev = state.history.pop();
-            state.rasterImg = new ImageData(new Uint8ClampedArray(prev.raster.data), prev.raster.width, prev.raster.height);
-            state.strokes = prev.strokes;
-            redrawAll();
+      function drawAllVectorStrokes() {
+        for (const s of state.strokes) {
+          drawStrokeCR(ctx, s.points, s.size, s.color);
         }
+      }
 
-        function redo() {
-            if (!state.redoStack.length) return;
-            const cur = { raster: state.rasterImg, strokes: state.strokes };
-            state.history.push(cur);
-            const next = state.redoStack.pop();
-            state.rasterImg = new ImageData(new Uint8ClampedArray(next.raster.data), next.raster.width, next.raster.height);
-            state.strokes = next.strokes;
-            redrawAll();
-        }
-
-        ui.undo.addEventListener('click', undo);
-        ui.redo.addEventListener('click', redo);
-
-        // =============== Clear & Save ===============
-        function clearAll() {
-            const { r, g, b } = state.bg;
-            for (let i = 0; i < state.rasterImg.data.length; i += 4) {
-                state.rasterImg.data[i] = r; state.rasterImg.data[i + 1] = g; state.rasterImg.data[i + 2] = b; state.rasterImg.data[i + 3] = 255;
+      // 6) Vector eraser
+      function splitByEraser(points, eraserPath, radius) {
+        const out = [];
+        let cur = [];
+        for (const p of points) {
+          let hit = false;
+          for (const e of eraserPath) {
+            if (Math.hypot(p.x - e.x, p.y - e.y) <= radius) {
+              hit = true;
+              break;
             }
-            state.strokes.length = 0;
-            redrawAll();
-        }
-
-        ui.clear.addEventListener('click', () => { snapshot(); clearAll(); });
-
-        ui.savePng.addEventListener('click', () => {
-            redrawAll();
-            const a = document.createElement('a');
-            a.href = cv.toDataURL('image/png');
-            a.download = 'penlab.png';
-            a.click();
-        });
-
-        // =============== Drawing Primitives ===============
-        function putRaster() {
-            _rbctx.putImageData(state.rasterImg, 0, 0);
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.imageSmoothingEnabled = false;
-            const scale = dpr();
-            ctx.drawImage(_rb, 0, 0, W, H, 0, 0, Math.floor(W * scale), Math.floor(H * scale));
-            ctx.setTransform(scale, 0, 0, scale, 0, 0);
-        }
-
-        function redrawAll() {
-            putRaster();
-            if (state.algo === 'cr_centripetal') {
-                for (const s of state.strokes) { drawStrokeCR_Centripetal(ctx, s.points, s.size, s.color); }
-                return;
-            }
-            drawAllVectorStrokes();
-        }
-
-        // Alpha blend
-        function blendPixel(img, x, y, col) {
-            if (x < 0 || y < 0 || x >= img.width || y >= img.height) return;
-            const i = (y * img.width + x) * 4;
-            const r0 = img.data[i], g0 = img.data[i + 1], b0 = img.data[i + 2], a0 = img.data[i + 3] / 255;
-            const a1 = (col.a ?? 255) / 255;
-            const outA = a1 + a0 * (1 - a1);
-            const outR = Math.round((col.r * a1 + r0 * a0 * (1 - a1)) / (outA || 1));
-            const outG = Math.round((col.g * a1 + g0 * a0 * (1 - a1)) / (outA || 1));
-            const outB = Math.round((col.b * a1 + b0 * a0 * (1 - a1)) / (outA || 1));
-            img.data[i] = outR; img.data[i + 1] = outG; img.data[i + 2] = outB; img.data[i + 3] = Math.round(outA * 255);
-        }
-
-        // 1) Bresenham
-        function drawLineBresenham(img, x0, y0, x1, y1, col) {
-            x0 |= 0; y0 |= 0; x1 |= 0; y1 |= 0;
-            const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
-            const dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
-            let err = dx + dy;
-            while (true) {
-                blendPixel(img, x0, y0, col);
-                if (x0 === x1 && y0 === y1) break;
-                const e2 = 2 * err;
-                if (e2 >= dy) { err += dy; x0 += sx; }
-                if (e2 <= dx) { err += dx; y0 += sy; }
-            }
-        }
-
-        // 2) Xiaolin Wu
-        function drawLineWu(img, x0, y0, x1, y1, col) {
-            // Handle vertical lines
-            if (Math.abs(x1 - x0) < 0.001) {
-                const x = Math.round(x0);
-                let y = Math.min(y0, y1), yend = Math.max(y0, y1);
-                for (; y <= yend; y++) {
-                    blendPixel(img, x, Math.floor(y), { ...col, a: 255 });
-                }
-                return;
-            }
-
-            function ipart(x) { return Math.floor(x); }
-            function round(x) { return Math.round(x); }
-            function fpart(x) { return x - Math.floor(x); }
-            function rfpart(x) { return 1 - fpart(x); }
-
-            const steep = Math.abs(y1 - y0) > Math.abs(x1 - x0);
-            if (steep) { [x0, y0] = [y0, x0];[x1, y1] = [y1, x1]; }
-            if (x0 > x1) { [x0, x1] = [x1, x0];[y0, y1] = [y1, y0]; }
-
-            const dx = x1 - x0, dy = y1 - y0, grad = dx === 0 ? 1 : dy / dx;
-
-            let xend = Math.round(x0);
-            let yend = y0 + grad * (xend - x0);
-            let xgap = rfpart(x0 + 0.5);
-            let xpxl1 = xend;
-            let ypxl1 = ipart(yend);
-            const c1a = Math.round(rfpart(yend) * xgap * 255);
-            const c1b = Math.round(fpart(yend) * xgap * 255);
-            if (steep) { blendPixel(img, ypxl1, xpxl1, { ...col, a: c1a }); blendPixel(img, ypxl1 + 1, xpxl1, { ...col, a: c1b }); }
-            else { blendPixel(img, xpxl1, ypxl1, { ...col, a: c1a }); blendPixel(img, xpxl1, ypxl1 + 1, { ...col, a: c1b }); }
-            let intery = yend + grad;
-
-            xend = Math.round(x1);
-            yend = y1 + grad * (xend - x1);
-            xgap = fpart(x1 + 0.5);
-            const xpxl2 = xend;
-            const ypxl2 = ipart(yend);
-
-            for (let x = xpxl1 + 1; x <= xpxl2 - 1; x++) {
-                const a1 = Math.round(rfpart(intery) * 255);
-                const a2 = Math.round(fpart(intery) * 255);
-                if (steep) { blendPixel(img, ipart(intery), x, { ...col, a: a1 }); blendPixel(img, ipart(intery) + 1, x, { ...col, a: a2 }); }
-                else { blendPixel(img, x, ipart(intery), { ...col, a: a1 }); blendPixel(img, x, ipart(intery) + 1, { ...col, a: a2 }); }
-                intery += grad;
-            }
-
-            const c2a = Math.round(rfpart(yend) * xgap * 255);
-            const c2b = Math.round(fpart(yend) * xgap * 255);
-            if (steep) { blendPixel(img, ypxl2, xpxl2, { ...col, a: c2a }); blendPixel(img, ypxl2 + 1, xpxl2, { ...col, a: c2b }); }
-            else { blendPixel(img, xpxl2, ypxl2, { ...col, a: c2a }); blendPixel(img, xpxl2, ypxl2 + 1, { ...col, a: c2b }); }
-        }
-
-        // 3) Round brush - raster version
-        function stampCircleRaster(img, cx, cy, size, color) {
-            const r = size / 2, r2 = r * r;
-            const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(img.width - 1, Math.ceil(cx + r));
-            const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(img.height - 1, Math.ceil(cy + r));
-            for (let y = y0; y <= y1; y++) {
-                for (let x = x0; x <= x1; x++) {
-                    let hit = 0;
-                    for (let j = 0; j < s; j++) {
-                        for (let i = 0; i < s; i++) {
-                            const px = x + (i + 0.5) / s, py = y + (j + 0.5) / s;
-                            const dx = px - cx, dy = py - cy;
-                            if (dx * dx + dy * dy <= r2) hit++;
-                        }
-                    }
-                    if (hit > 0) {
-                        const a = Math.round(255 * hit * invN);
-                        blendPixel(img, x, y, { ...color, a });
-                    }
-                }
-            }
-        }
-        // 4) EMA
-        function ema(prevPt, curPt, alpha) {
-            if (!prevPt) return { ...curPt };
-            return { x: prevPt.x * (1 - alpha) + curPt.x * alpha, y: prevPt.y * (1 - alpha) + curPt.y * alpha };
-        }
-
-        // 5) Vector rendering
-        function drawStrokeCR(ctx, pts, width, color) {
-            if (pts.length < 2) return;
-            ctx.strokeStyle = `rgb(${color.r},${color.g},${color.b})`;
-            ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(pts[0].x, pts[0].y);
-            if (pts.length === 2) { ctx.lineTo(pts[1].x, pts[1].y); ctx.stroke(); return; }
-            for (let i = 0; i < pts.length - 1; i++) {
-                const p0 = pts[i - 1] || pts[i];
-                const p1 = pts[i];
-                const p2 = pts[i + 1];
-                const p3 = pts[i + 2] || p2;
-                const c1x = p1.x + (p2.x - p0.x) / 6; const c1y = p1.y + (p2.y - p0.y) / 6;
-                const c2x = p2.x - (p3.x - p1.x) / 6; const c2y = p2.y - (p3.y - p1.y) / 6;
-                ctx.bezierCurveTo(c1x, c1y, c2x, c2y, p2.x, p2.y);
-            }
-            ctx.stroke();
-        }
-
-        function drawAllVectorStrokes() {
-            for (const s of state.strokes) {
-                drawStrokeCR(ctx, s.points, s.size, s.color);
-            }
-        }
-
-        // 6) Vector eraser
-        function splitByEraser(points, eraserPath, radius) {
-            const out = []; let cur = [];
-            for (const p of points) {
-                let hit = false;
-                for (const e of eraserPath) {
-                    if (Math.hypot(p.x - e.x, p.y - e.y) <= radius) { hit = true; break; }
-                }
-                if (hit) {
-                    if (cur.length > 1) out.push(cur); cur = [];
-                } else {
-                    cur.push(p);
-                }
-            }
+          }
+          if (hit) {
             if (cur.length > 1) out.push(cur);
-            return out;
+            cur = [];
+          } else {
+            cur.push(p);
+          }
         }
-        // 7) Coverage AA
-        function stampCircleCoverage(img, cx, cy, size, samples, color) {
-            const r = size / 2, r2 = r * r;
-            const x0 = Math.max(0, Math.floor(cx - r - 1)), x1 = Math.min(img.width - 1, Math.ceil(cx + r + 1));
-            const y0 = Math.max(0, Math.floor(cy - r - 1)), y1 = Math.min(img.height - 1, Math.ceil(cy + r + 1));
-            const s = Math.max(1, samples | 0); const n = s * s; const invN = 1 / n;
-            for (let y = y0; y <= y1; y++) {
-                for (let x = x0; x <= x1; x++) {
-                    let hit = 0;
-                    for (let j = 0; j < s; j++) {
-                        for (let i = 0; i < s; i++) {
-                            const px = x + (i + 0.5) / s, py = y + (j + 0.5) / s;
-                            const dx = px - cx, dy = py - cy;
-                            if (dx * dx + dy * dy <= r2) hit++;
-                        }
-                    }
-                    if (hit > 0) {
-                        const a = Math.round(255 * hit * invN);
-                        blendPixel(img, x, y, { ...color, a });
-                    }
-                }
+        if (cur.length > 1) out.push(cur);
+        return out;
+      }
+      // 7) Coverage AA
+      function stampCircleCoverage(img, cx, cy, size, samples, color) {
+        const r = size / 2,
+          r2 = r * r;
+        const x0 = Math.max(0, Math.floor(cx - r - 1)),
+          x1 = Math.min(img.width - 1, Math.ceil(cx + r + 1));
+        const y0 = Math.max(0, Math.floor(cy - r - 1)),
+          y1 = Math.min(img.height - 1, Math.ceil(cy + r + 1));
+        const s = Math.max(1, samples | 0);
+        const n = s * s;
+        const invN = 1 / n;
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            let hit = 0;
+            for (let j = 0; j < s; j++) {
+              for (let i = 0; i < s; i++) {
+                const px = x + (i + 0.5) / s,
+                  py = y + (j + 0.5) / s;
+                const dx = px - cx,
+                  dy = py - cy;
+                if (dx * dx + dy * dy <= r2) hit++;
+              }
             }
+            if (hit > 0) {
+              const a = Math.round(255 * hit * invN);
+              blendPixel(img, x, y, { ...color, a });
+            }
+          }
         }
+      }
 
-
-        // 8) SDF Brush
-        function strokeSDF(img, p0, p1, size, hardness, color) {
-            const r = size * 0.5, soft = Math.max(1e-6, r * (1 - hardness));
-            const x0 = Math.max(0, Math.floor(Math.min(p0.x, p1.x) - r - 2));
-            const x1 = Math.min(img.width - 1, Math.ceil(Math.max(p0.x, p1.x) + r + 2));
-            const y0 = Math.max(0, Math.floor(Math.min(p0.y, p1.y) - r - 2));
-            const y1 = Math.min(img.height - 1, Math.ceil(Math.max(p0.y, p1.y) + r + 2));
-            const vx = p1.x - p0.x, vy = p1.y - p0.y;
-            const L2 = vx * vx + vy * vy || 1;
-            for (let y = y0; y <= y1; y++) {
-                for (let x = x0; x <= x1; x++) {
-                    const wx = x - p0.x, wy = y - p0.y;
-                    let t = (wx * vx + wy * vy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-                    const nx = p0.x + vx * t, ny = p0.y + vy * t;
-                    const d = Math.hypot(x - nx, y - ny);
-                    const k0 = r - soft, k1 = r;
-                    let a = 0;
-                    if (d < k0) a = 255;
-                    else if (d < k1) a = Math.round(255 * (1 - (d - k0) / (k1 - k0)));
-                    if (a > 0) blendPixel(img, x, y, { ...color, a });
-                }
-            }
+      // 8) SDF Brush
+      function strokeSDF(img, p0, p1, size, hardness, color) {
+        const r = size * 0.5,
+          soft = Math.max(1e-6, r * (1 - hardness));
+        const x0 = Math.max(0, Math.floor(Math.min(p0.x, p1.x) - r - 2));
+        const x1 = Math.min(
+          img.width - 1,
+          Math.ceil(Math.max(p0.x, p1.x) + r + 2)
+        );
+        const y0 = Math.max(0, Math.floor(Math.min(p0.y, p1.y) - r - 2));
+        const y1 = Math.min(
+          img.height - 1,
+          Math.ceil(Math.max(p0.y, p1.y) + r + 2)
+        );
+        const vx = p1.x - p0.x,
+          vy = p1.y - p0.y;
+        const L2 = vx * vx + vy * vy || 1;
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const wx = x - p0.x,
+              wy = y - p0.y;
+            let t = (wx * vx + wy * vy) / L2;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const nx = p0.x + vx * t,
+              ny = p0.y + vy * t;
+            const d = Math.hypot(x - nx, y - ny);
+            const k0 = r - soft,
+              k1 = r;
+            let a = 0;
+            if (d < k0) a = 255;
+            else if (d < k1) a = Math.round(255 * (1 - (d - k0) / (k1 - k0)));
+            if (a > 0) blendPixel(img, x, y, { ...color, a });
+          }
         }
+      }
 
-        // 9) One Euro Filter
-        class OneEuro {
-            constructor(minCutoff = 1.0, beta = 0.0, dcutoff = 1.0) {
-                this.minCutoff = minCutoff; this.beta = beta; this.dcutoff = dcutoff;
-                this._x = null; this._dx = null; this._t = null;
-            }
-            static alpha(cutoff, dt) { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); }
-            _filter(prev, x, a) { return prev === null ? x : prev + a * (x - prev); }
-            update(pt, t) {
-                if (this._t == null) { this._t = t; this._x = { ...pt }; this._dx = { x: 0, y: 0 }; return { ...pt }; }
-                const dt = Math.max(1e-3, t - this._t); this._t = t;
-                const dx = { x: (pt.x - this._x.x) / dt, y: (pt.y - this._x.y) / dt };
-                const ad = OneEuro.alpha(this.dcutoff, dt);
-                this._dx = { x: this._filter(this._dx.x, dx.x, ad), y: this._filter(this._dx.y, dx.y, ad) };
-                const cutoff = this.minCutoff + this.beta * Math.hypot(this._dx.x, this._dx.y);
-                const a = OneEuro.alpha(cutoff, dt);
-                this._x = { x: this._filter(this._x.x, pt.x, a), y: this._filter(this._x.y, pt.y, a) };
-                return { ...this._x };
-            }
+      // 9) One Euro Filter
+      class OneEuro {
+        constructor(minCutoff = 1.0, beta = 0.0, dcutoff = 1.0) {
+          this.minCutoff = minCutoff;
+          this.beta = beta;
+          this.dcutoff = dcutoff;
+          this._x = null;
+          this._dx = null;
+          this._t = null;
         }
-
-        // 10) Kalman Filter
-        class Kalman1D {
-            constructor(R = 0.05, Q = 0.01) {
-                this.R = R; this.Q = Q; this.x = 0; this.v = 0; this.P = [[1, 0], [0, 1]]; this._init = false;
-            }
-            update(z, dt) {
-                if (!this._init) { this.x = z; this.v = 0; this._init = true; }
-                const F = [[1, dt], [0, 1]], FT = [[1, 0], [dt, 1]];
-                let Pp = [
-                    [F[0][0] * this.P[0][0] + F[0][1] * this.P[1][0], F[0][0] * this.P[0][1] + F[0][1] * this.P[1][1]],
-                    [F[1][0] * this.P[0][0] + F[1][1] * this.P[1][0], F[1][0] * this.P[0][1] + F[1][1] * this.P[1][1]],
-                ];
-                Pp = [
-                    [Pp[0][0] * FT[0][0] + Pp[0][1] * FT[1][0] + this.Q, Pp[0][0] * FT[0][1] + Pp[0][1] * FT[1][1]],
-                    [Pp[1][0] * FT[0][0] + Pp[1][1] * FT[1][0], Pp[1][0] * FT[0][1] + Pp[1][1] * FT[1][1] + this.Q]
-                ];
-                const xp = this.x + this.v * dt;
-                const y = z - xp;
-                const S = Pp[0][0] + this.R;
-                const K0 = Pp[0][0] / S, K1 = Pp[1][0] / S;
-                this.x = xp + K0 * y; this.v = this.v + K1 * y;
-                this.P = [
-                    [(1 - K0) * Pp[0][0], (1 - K0) * Pp[0][1]],
-                    [-K1 * Pp[0][0], -K1 * Pp[0][1] + Pp[1][1]]
-                ];
-                return this.x;
-            }
+        static alpha(cutoff, dt) {
+          const tau = 1 / (2 * Math.PI * cutoff);
+          return 1 / (1 + tau / dt);
         }
-
-        class Kalman2D {
-            constructor(R = 0.05, Q = 0.01) {
-                this.kx = new Kalman1D(R, Q); this.ky = new Kalman1D(R, Q); this._t = null;
-            }
-            update(pt, t) {
-                if (this._t == null) { this._t = t; return { ...pt }; }
-                const dt = Math.max(1e-3, t - this._t); this._t = t;
-                return { x: this.kx.update(pt.x, dt), y: this.ky.update(pt.y, dt) };
-            }
+        _filter(prev, x, a) {
+          return prev === null ? x : prev + a * (x - prev);
         }
-
-        // 11) Centripetal Catmull-Rom
-        function drawStrokeCR_Centripetal(ctx, pts, width, color) {
-            if (pts.length < 2) return;
-            ctx.strokeStyle = `rgb(${color.r},${color.g},${color.b})`;
-            ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
-            const T = (a, b) => Math.pow(Math.hypot(b.x - a.x, b.y - a.y), 0.5);
-            for (let i = 0; i < pts.length - 1; i++) {
-                const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-                const t0 = 0, t1 = T(p0, p1), t2 = t1 + T(p1, p2), t3 = t2 + T(p2, p3);
-                const m1 = { x: (p2.x - p0.x) / (t2 - t0 || 1), y: (p2.y - p0.y) / (t2 - t0 || 1) };
-                const m2 = { x: (p3.x - p1.x) / (t3 - t1 || 1), y: (p3.y - p1.y) / (t3 - t1 || 1) };
-                const c1 = { x: p1.x + (m1.x * (t2 - t1)) / 3, y: p1.y + (m1.y * (t2 - t1)) / 3 };
-                const c2 = { x: p2.x - (m2.x * (t2 - t1)) / 3, y: p2.y - (m2.y * (t2 - t1)) / 3 };
-                ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p2.x, p2.y);
-            }
-            ctx.stroke();
+        update(pt, t) {
+          if (this._t == null) {
+            this._t = t;
+            this._x = { ...pt };
+            this._dx = { x: 0, y: 0 };
+            return { ...pt };
+          }
+          const dt = Math.max(1e-3, t - this._t);
+          this._t = t;
+          const dx = { x: (pt.x - this._x.x) / dt, y: (pt.y - this._x.y) / dt };
+          const ad = OneEuro.alpha(this.dcutoff, dt);
+          this._dx = {
+            x: this._filter(this._dx.x, dx.x, ad),
+            y: this._filter(this._dx.y, dx.y, ad),
+          };
+          const cutoff =
+            this.minCutoff + this.beta * Math.hypot(this._dx.x, this._dx.y);
+          const a = OneEuro.alpha(cutoff, dt);
+          this._x = {
+            x: this._filter(this._x.x, pt.x, a),
+            y: this._filter(this._x.y, pt.y, a),
+          };
+          return { ...this._x };
         }
+      }
 
-        // 12) Equidistant resampling
-        function resampleEquidistant(pts, ds) {
-            if (pts.length < 2) return pts.slice();
-            const out = [pts[0]]; let acc = 0;
-            for (let i = 1; i < pts.length; i++) {
-                let a = { ...pts[i - 1] }, b = pts[i];
-                let seg = Math.hypot(b.x - a.x, b.y - a.y);
-                if (seg <= 0) continue;
-                while (acc + seg >= ds) {
-                    const t = (ds - acc) / seg;
-                    out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-                    seg -= (ds - acc); acc = 0; a = out[out.length - 1];
-                }
-                acc += seg;
-            }
-            if (out.length === 1 || (out[out.length - 1].x !== pts.at(-1).x || out.at(-1).y !== pts.at(-1).y))
-                out.push(pts.at(-1));
-            return out;
+      // 10) Kalman Filter
+      class Kalman1D {
+        constructor(R = 0.05, Q = 0.01) {
+          this.R = R;
+          this.Q = Q;
+          this.x = 0;
+          this.v = 0;
+          this.P = [
+            [1, 0],
+            [0, 1],
+          ];
+          this._init = false;
         }
+        update(z, dt) {
+          if (!this._init) {
+            this.x = z;
+            this.v = 0;
+            this._init = true;
+          }
+          const F = [
+              [1, dt],
+              [0, 1],
+            ],
+            FT = [
+              [1, 0],
+              [dt, 1],
+            ];
+          let Pp = [
+            [
+              F[0][0] * this.P[0][0] + F[0][1] * this.P[1][0],
+              F[0][0] * this.P[0][1] + F[0][1] * this.P[1][1],
+            ],
+            [
+              F[1][0] * this.P[0][0] + F[1][1] * this.P[1][0],
+              F[1][0] * this.P[0][1] + F[1][1] * this.P[1][1],
+            ],
+          ];
+          Pp = [
+            [
+              Pp[0][0] * FT[0][0] + Pp[0][1] * FT[1][0] + this.Q,
+              Pp[0][0] * FT[0][1] + Pp[0][1] * FT[1][1],
+            ],
+            [
+              Pp[1][0] * FT[0][0] + Pp[1][1] * FT[1][0],
+              Pp[1][0] * FT[0][1] + Pp[1][1] * FT[1][1] + this.Q,
+            ],
+          ];
+          const xp = this.x + this.v * dt;
+          const y = z - xp;
+          const S = Pp[0][0] + this.R;
+          const K0 = Pp[0][0] / S,
+            K1 = Pp[1][0] / S;
+          this.x = xp + K0 * y;
+          this.v = this.v + K1 * y;
+          this.P = [
+            [(1 - K0) * Pp[0][0], (1 - K0) * Pp[0][1]],
+            [-K1 * Pp[0][0], -K1 * Pp[0][1] + Pp[1][1]],
+          ];
+          return this.x;
+        }
+      }
 
-        // 13) RDP simplification
-        function simplifyRDP(pts, eps) {
-            if (pts.length <= 2) return pts.slice();
-            const dmaxInfo = (() => {
-                let idx = 0, dmax = 0;
-                const a = pts[0], b = pts.at(-1);
-                const vx = b.x - a.x, vy = b.y - a.y, L2 = vx * vx + vy * vy || 1;
-                for (let i = 1; i < pts.length - 1; i++) {
-                    const p = pts[i];
-                    const t = ((p.x - a.x) * vx + (p.y - a.y) * vy) / L2;
-                    const nx = a.x + vx * t, ny = a.y + vy * t;
-                    const d = Math.hypot(p.x - nx, p.y - ny);
-                    if (d > dmax) { dmax = d; idx = i; }
-                }
-                return { idx, dmax };
-            })();
-            if (dmaxInfo.dmax > eps) {
-                const left = simplifyRDP(pts.slice(0, dmaxInfo.idx + 1), eps);
-                const right = simplifyRDP(pts.slice(dmaxInfo.idx), eps);
-                return left.slice(0, -1).concat(right);
+      class Kalman2D {
+        constructor(R = 0.05, Q = 0.01) {
+          this.kx = new Kalman1D(R, Q);
+          this.ky = new Kalman1D(R, Q);
+          this._t = null;
+        }
+        update(pt, t) {
+          if (this._t == null) {
+            this._t = t;
+            return { ...pt };
+          }
+          const dt = Math.max(1e-3, t - this._t);
+          this._t = t;
+          return { x: this.kx.update(pt.x, dt), y: this.ky.update(pt.y, dt) };
+        }
+      }
+
+      // 11) Centripetal Catmull-Rom
+      function drawStrokeCR_Centripetal(ctx, pts, width, color) {
+        if (pts.length < 2) return;
+        ctx.strokeStyle = `rgb(${color.r},${color.g},${color.b})`;
+        ctx.lineWidth = width;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        const T = (a, b) => Math.pow(Math.hypot(b.x - a.x, b.y - a.y), 0.5);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i - 1] || pts[i],
+            p1 = pts[i],
+            p2 = pts[i + 1],
+            p3 = pts[i + 2] || p2;
+          const t0 = 0,
+            t1 = T(p0, p1),
+            t2 = t1 + T(p1, p2),
+            t3 = t2 + T(p2, p3);
+          const m1 = {
+            x: (p2.x - p0.x) / (t2 - t0 || 1),
+            y: (p2.y - p0.y) / (t2 - t0 || 1),
+          };
+          const m2 = {
+            x: (p3.x - p1.x) / (t3 - t1 || 1),
+            y: (p3.y - p1.y) / (t3 - t1 || 1),
+          };
+          const c1 = {
+            x: p1.x + (m1.x * (t2 - t1)) / 3,
+            y: p1.y + (m1.y * (t2 - t1)) / 3,
+          };
+          const c2 = {
+            x: p2.x - (m2.x * (t2 - t1)) / 3,
+            y: p2.y - (m2.y * (t2 - t1)) / 3,
+          };
+          ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p2.x, p2.y);
+        }
+        ctx.stroke();
+      }
+
+      // 12) Equidistant resampling
+      function resampleEquidistant(pts, ds) {
+        if (pts.length < 2) return pts.slice();
+        const out = [pts[0]];
+        let acc = 0;
+        for (let i = 1; i < pts.length; i++) {
+          let a = { ...pts[i - 1] },
+            b = pts[i];
+          let seg = Math.hypot(b.x - a.x, b.y - a.y);
+          if (seg <= 0) continue;
+          while (acc + seg >= ds) {
+            const t = (ds - acc) / seg;
+            out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+            seg -= ds - acc;
+            acc = 0;
+            a = out[out.length - 1];
+          }
+          acc += seg;
+        }
+        if (
+          out.length === 1 ||
+          out[out.length - 1].x !== pts.at(-1).x ||
+          out.at(-1).y !== pts.at(-1).y
+        )
+          out.push(pts.at(-1));
+        return out;
+      }
+
+      // 13) RDP simplification
+      function simplifyRDP(pts, eps) {
+        if (pts.length <= 2) return pts.slice();
+        const dmaxInfo = (() => {
+          let idx = 0,
+            dmax = 0;
+          const a = pts[0],
+            b = pts.at(-1);
+          const vx = b.x - a.x,
+            vy = b.y - a.y,
+            L2 = vx * vx + vy * vy || 1;
+          for (let i = 1; i < pts.length - 1; i++) {
+            const p = pts[i];
+            const t = ((p.x - a.x) * vx + (p.y - a.y) * vy) / L2;
+            const nx = a.x + vx * t,
+              ny = a.y + vy * t;
+            const d = Math.hypot(p.x - nx, p.y - ny);
+            if (d > dmax) {
+              dmax = d;
+              idx = i;
+            }
+          }
+          return { idx, dmax };
+        })();
+        if (dmaxInfo.dmax > eps) {
+          const left = simplifyRDP(pts.slice(0, dmaxInfo.idx + 1), eps);
+          const right = simplifyRDP(pts.slice(dmaxInfo.idx), eps);
+          return left.slice(0, -1).concat(right);
+        } else {
+          return [pts[0], pts.at(-1)];
+        }
+      }
+
+      // 14) Variable width
+      function buildVariableWidths(pts, wmin, wmax, taper) {
+        const N = pts.length;
+        const w = new Array(N).fill(wmin);
+        let vmax = 1e-6;
+        for (let i = 1; i < N; i++)
+          vmax = Math.max(
+            vmax,
+            Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+          );
+        for (let i = 0; i < N; i++) {
+          const v = i
+            ? Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+            : 0;
+          const t = v / Math.max(1e-6, vmax);
+          w[i] = wmin + (wmax - wmin) * t;
+        }
+        const L = N - 1,
+          tp = Math.min(taper, L);
+        for (let i = 0; i < N; i++) {
+          const s = Math.min(1, Math.min(i / tp, (L - i) / tp));
+          w[i] = wmin + (w[i] - wmin) * s;
+        }
+        return w;
+      }
+
+      // 15) Polygon expansion
+      function expandStrokeToPolygon(
+        pts,
+        widths,
+        join = "miter",
+        miterLimit = 10
+      ) {
+        if (pts.length < 2) return [];
+        const left = [],
+          right = [];
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const w = widths[i] * 0.5;
+          const prev = pts[i - 1] || pts[i],
+            next = pts[i + 1] || pts[i];
+          const vx = next.x - prev.x,
+            vy = next.y - prev.y;
+          const len = Math.hypot(vx, vy) || 1;
+          const nx = -vy / len,
+            ny = vx / len;
+          left.push({ x: p.x + nx * w, y: p.y + ny * w });
+          right.push({ x: p.x - nx * w, y: p.y - ny * w });
+        }
+        const poly = left.concat(right.reverse());
+        return { poly, join, miterLimit };
+      }
+
+      function fillPolygon(ctx, poly, color, rule = "nonzero") {
+        if (!poly || poly.length < 3) return;
+        ctx.fillStyle = `rgb(${color.r},${color.g},${color.b})`;
+        ctx.beginPath();
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+        ctx.closePath();
+        ctx.fill(rule === "evenodd" ? "evenodd" : "nonzero");
+      }
+
+      // 16) Blend modes
+      function blendPixelMode(img, x, y, src, mode) {
+        if (x < 0 || y < 0 || x >= img.width || y >= img.height) return;
+        const i = (y * img.width + x) * 4;
+        let R = img.data[i],
+          G = img.data[i + 1],
+          B = img.data[i + 2],
+          A = img.data[i + 3] / 255;
+        const Sa = (src.a ?? 255) / 255,
+          Sr = src.r,
+          Sg = src.g,
+          Sb = src.b;
+        const dr = R,
+          dg = G,
+          db = B;
+        let rr, gg, bb;
+        switch (mode) {
+          case "multiply":
+            rr = (Sr * dr) / 255;
+            gg = (Sg * dg) / 255;
+            bb = (Sb * db) / 255;
+            break;
+          case "screen":
+            rr = 255 - ((255 - Sr) * (255 - dr)) / 255;
+            gg = 255 - ((255 - Sg) * (255 - dg)) / 255;
+            bb = 255 - ((255 - Sb) * (255 - db)) / 255;
+            break;
+          case "overlay": {
+            const ov = (s, d) =>
+              d < 128
+                ? (2 * s * d) / 255
+                : 255 - (2 * (255 - s) * (255 - d)) / 255;
+            rr = ov(Sr, dr);
+            gg = ov(Sg, dg);
+            bb = ov(Sb, db);
+            break;
+          }
+          case "darken":
+            rr = Math.min(Sr, dr);
+            gg = Math.min(Sg, dg);
+            bb = Math.min(Sb, db);
+            break;
+          case "lighten":
+            rr = Math.max(Sr, dr);
+            gg = Math.max(Sg, dg);
+            bb = Math.max(Sb, db);
+            break;
+          default:
+            rr = Sr;
+            gg = Sg;
+            bb = Sb;
+        }
+        const outA = Sa + A * (1 - Sa);
+        const outR = Math.round((rr * Sa + dr * A * (1 - Sa)) / (outA || 1));
+        const outG = Math.round((gg * Sa + dg * A * (1 - Sa)) / (outA || 1));
+        const outB = Math.round((bb * Sa + db * A * (1 - Sa)) / (outA || 1));
+        img.data[i] = outR;
+        img.data[i + 1] = outG;
+        img.data[i + 2] = outB;
+        img.data[i + 3] = Math.round(outA * 255);
+      }
+
+      // 17) AA Circle
+      function drawCircleAA(img, cx, cy, r, samples, color) {
+        stampCircleCoverage(img, cx, cy, r * 2, samples, color);
+      }
+
+      // 18) Bezier flattening
+      function flattenCubic(c0, c1, c2, c3, flat, out) {
+        const d = (p, a, b) => {
+          const vx = b.x - a.x,
+            vy = b.y - a.y,
+            L2 = vx * vx + vy * vy || 1;
+          const t = ((p.x - a.x) * vx + (p.y - a.y) * vy) / L2;
+          const nx = a.x + vx * t,
+            ny = a.y + vy * t;
+          return Math.hypot(p.x - nx, p.y - ny);
+        };
+        const err = Math.max(d(c1, c0, c3), d(c2, c0, c3));
+        if (err <= flat) {
+          out.push(c3);
+          return;
+        }
+        const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        const c01 = mid(c0, c1),
+          c12 = mid(c1, c2),
+          c23 = mid(c2, c3);
+        const c012 = mid(c01, c12),
+          c123 = mid(c12, c23);
+        const c0123 = mid(c012, c123);
+        flattenCubic(c0, c01, c012, c0123, flat, out);
+        flattenCubic(c0123, c123, c23, c3, flat, out);
+      }
+
+      // 19) FXAA
+      function fxaaPass(img) {
+        const w = img.width,
+          h = img.height,
+          src = img.data,
+          dst = new Uint8ClampedArray(src);
+        const lum = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const i = (y * w + x) * 4;
+            const lC = lum(src[i], src[i + 1], src[i + 2]);
+            const lN = lum(
+              src[i - 4 * w],
+              src[i - 4 * w + 1],
+              src[i - 4 * w + 2]
+            );
+            const lS = lum(
+              src[i + 4 * w],
+              src[i + 4 * w + 1],
+              src[i + 4 * w + 2]
+            );
+            const lE = lum(src[i + 4], src[i + 5], src[i + 6]);
+            const lW = lum(src[i - 4], src[i - 3], src[i - 2]);
+            const g = Math.abs(lN - lS) + Math.abs(lE - lW);
+            if (g > 40) {
+              const iN = i - 4 * w,
+                iS = i + 4 * w,
+                iE = i + 4,
+                iW = i - 4;
+              dst[i] =
+                ((src[i] + src[iN] + src[iS] + src[iE] + src[iW]) / 5) | 0;
+              dst[i + 1] =
+                ((src[i + 1] +
+                  src[iN + 1] +
+                  src[iS + 1] +
+                  src[iE + 1] +
+                  src[iW + 1]) /
+                  5) |
+                0;
+              dst[i + 2] =
+                ((src[i + 2] +
+                  src[iN + 2] +
+                  src[iS + 2] +
+                  src[iE + 2] +
+                  src[iW + 2]) /
+                  5) |
+                0;
+            }
+          }
+        }
+        img.data.set(dst);
+      }
+
+      // 20) Ellipse stamp
+      function stampEllipseRaster(img, cx, cy, a, b, theta, color) {
+        const ct = Math.cos(theta),
+          st = Math.sin(theta);
+        const x0 = Math.floor(cx - a - 1),
+          x1 = Math.ceil(cx + a + 1);
+        const y0 = Math.floor(cy - b - 1),
+          y1 = Math.ceil(cy + b + 1);
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const dx = x - cx,
+              dy = y - cy;
+            const ux = (dx * ct + dy * st) / a;
+            const uy = (-dx * st + dy * ct) / b;
+            if (ux * ux + uy * uy <= 1)
+              blendPixel(img, x, y, { ...color, a: 255 });
+          }
+        }
+      }
+
+      // 21) Prediction
+      function predictPoint(prev, cur, lookahead, leash) {
+        const vx = cur.x - prev.x,
+          vy = cur.y - prev.y;
+        const px = cur.x + vx,
+          py = cur.y + vy;
+        return {
+          x:
+            cur.x +
+            (px - cur.x) *
+              Math.min(1, lookahead / Math.hypot(vx, vy) || 0) *
+              leash,
+          y:
+            cur.y +
+            (py - cur.y) *
+              Math.min(1, lookahead / Math.hypot(vx, vy) || 0) *
+              leash,
+        };
+      }
+
+      // 22) Boolean diff (raster fallback)
+      function booleanDiffRaster(strokes, eraserPath, size, colorBG) {
+        const off = document.createElement("canvas");
+        off.width = W;
+        off.height = H;
+        const octx = off.getContext("2d");
+        octx.fillStyle = `rgb(${colorBG.r},${colorBG.g},${colorBG.b})`;
+        octx.fillRect(0, 0, W, H);
+        octx.globalCompositeOperation = "source-over";
+        for (const s of strokes) {
+          const pts = s.points;
+          const widths = new Array(pts.length).fill(s.size);
+          const { poly } = expandStrokeToPolygon(pts, widths, "round", 10);
+          if (!poly.length) continue;
+          octx.fillStyle = `rgb(${s.color.r},${s.color.g},${s.color.b})`;
+          octx.beginPath();
+          octx.moveTo(poly[0].x, poly[0].y);
+          for (let i = 1; i < poly.length; i++)
+            octx.lineTo(poly[i].x, poly[i].y);
+          octx.closePath();
+          octx.fill("nonzero");
+        }
+        octx.globalCompositeOperation = "destination-out";
+        if (eraserPath && eraserPath.length > 1) {
+          octx.lineJoin = "round";
+          octx.lineCap = "round";
+          octx.lineWidth = size;
+          octx.strokeStyle = "#000";
+          octx.beginPath();
+          octx.moveTo(eraserPath[0].x, eraserPath[0].y);
+          for (let i = 1; i < eraserPath.length; i++)
+            octx.lineTo(eraserPath[i].x, eraserPath[i].y);
+          octx.stroke();
+        }
+        const im = octx.getImageData(0, 0, W, H).data;
+        for (let i = 0; i < im.length; i += 4) {
+          state.rasterImg.data[i] = im[i];
+          state.rasterImg.data[i + 1] = im[i + 1];
+          state.rasterImg.data[i + 2] = im[i + 2];
+          state.rasterImg.data[i + 3] = 255;
+        }
+      }
+
+      // =============== Pointer Handling ===============
+      cv.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        cv.setPointerCapture(e.pointerId);
+        snapshot();
+        state.down = true;
+        state.last = getPos(e);
+        state.emaPt = null;
+
+        if (state.algo === "bezier" || state.algo === "vector_erase") {
+          if (!state.eraser) {
+            state.strokes.push({
+              points: [state.last],
+              color: { ...state.color },
+              size: state.size,
+            });
+          } else {
+            state._eraserPath = [state.last];
+          }
+        } else if (state.algo === "bresenham" || state.algo === "wu") {
+          const c = { ...state.color, a: 255 };
+          if (state.algo === "bresenham")
+            drawLineBresenham(
+              state.rasterImg,
+              state.last.x,
+              state.last.y,
+              state.last.x,
+              state.last.y,
+              c
+            );
+          else
+            drawLineWu(
+              state.rasterImg,
+              state.last.x,
+              state.last.y,
+              state.last.x,
+              state.last.y,
+              c
+            );
+          redrawAll();
+        } else if (
+          state.algo === "cr_centripetal" ||
+          state.algo === "simplify_rdp" ||
+          state.algo === "expand_polygon" ||
+          state.algo === "flatten_bezier"
+        ) {
+          state.strokes.push({
+            points: [state.last],
+            color: { ...state.color },
+            size: state.size,
+          });
+        } else if (state.algo === "resample_equidistant") {
+          state._rawPts = [state.last];
+        } else if (state.algo === "varwidth") {
+          state._vPts = [state.last];
+        } else if (state.algo === "boolean_diff_raster") {
+          state._eraserPath = [state.last];
+        } else {
+          stampCircleRaster(
+            state.rasterImg,
+            state.last.x,
+            state.last.y,
+            state.size,
+            state.color
+          );
+          redrawAll();
+        }
+      });
+
+      cv.addEventListener("pointermove", (e) => {
+        e.preventDefault();
+        if (!state.down) return;
+        const p = getPos(e);
+        const col = { ...state.color, a: 255 };
+
+        switch (state.algo) {
+          case "bresenham":
+            drawLineBresenham(
+              state.rasterImg,
+              state.last.x,
+              state.last.y,
+              p.x,
+              p.y,
+              col
+            );
+            state.last = p;
+            redrawAll();
+            break;
+
+          case "wu":
+            drawLineWu(
+              state.rasterImg,
+              state.last.x,
+              state.last.y,
+              p.x,
+              p.y,
+              col
+            );
+            state.last = p;
+            redrawAll();
+            break;
+
+          case "round":
+            strokeStampedRaster(
+              state.rasterImg,
+              state.last,
+              p,
+              state.size,
+              state.spacing,
+              state.color
+            );
+            state.last = p;
+            redrawAll();
+            break;
+
+          case "ema_brush": {
+            const sm = (state.emaPt = ema(state.emaPt, p, state.emaA));
+            const prev = state._prevSm || sm;
+            strokeStampedRaster(
+              state.rasterImg,
+              prev,
+              sm,
+              state.size,
+              state.spacing,
+              state.color
+            );
+            state._prevSm = sm;
+            state.last = p;
+            redrawAll();
+            break;
+          }
+
+          case "bezier":
+            state.strokes[state.strokes.length - 1].points.push(p);
+            redrawAll();
+            break;
+
+          case "vector_erase":
+            if (state.eraser) {
+              state._eraserPath.push(p);
+              redrawAll();
             } else {
-                return [pts[0], pts.at(-1)];
+              state.strokes[state.strokes.length - 1].points.push(p);
+              redrawAll();
             }
+            break;
+
+          case "coverage_aa":
+            stampCircleCoverage(
+              state.rasterImg,
+              p.x,
+              p.y,
+              state.size,
+              state.samples,
+              state.color
+            );
+            state.last = p;
+            redrawAll();
+            break;
+
+          case "sdf_brush":
+            strokeSDF(
+              state.rasterImg,
+              state.last,
+              p,
+              state.size,
+              state.hardness,
+              state.color
+            );
+            state.last = p;
+            redrawAll();
+            break;
+
+          case "oneeuro_brush": {
+            state._one ||= new OneEuro(state.minCutoff, state.beta);
+            const t = performance.now() / 1000;
+            const sm = state._one.update(p, t);
+            const prev = state._prevSm || sm;
+            strokeStampedRaster(
+              state.rasterImg,
+              prev,
+              sm,
+              state.size,
+              state.spacing,
+              state.color
+            );
+            state._prevSm = sm;
+            state.last = p;
+            redrawAll();
+            break;
+          }
+
+          case "kalman_brush": {
+            state._k2 ||= new Kalman2D(state.kR, state.kQ);
+            const t = performance.now() / 1000;
+            const sm = state._k2.update(p, t);
+            const prev = state._prevSm || sm;
+            strokeStampedRaster(
+              state.rasterImg,
+              prev,
+              sm,
+              state.size,
+              state.spacing,
+              state.color
+            );
+            state._prevSm = sm;
+            state.last = p;
+            redrawAll();
+            break;
+          }
+
+          case "cr_centripetal":
+            state.strokes[state.strokes.length - 1].points.push(p);
+            redrawAll();
+            break;
+
+          case "resample_equidistant": {
+            state._rawPts = (state._rawPts || []).concat([p]);
+            const rs = resampleEquidistant(state._rawPts, state.resample);
+            if (rs.length > 1) {
+              strokeStampedRaster(
+                state.rasterImg,
+                rs[rs.length - 2],
+                rs[rs.length - 1],
+                state.size,
+                0.5,
+                state.color
+              );
+              redrawAll();
+            }
+            state.last = p;
+            break;
+          }
+
+          case "simplify_rdp":
+            state.strokes[state.strokes.length - 1].points.push(p);
+            redrawAll();
+            break;
+
+          case "varwidth": {
+            state._vPts = (state._vPts || []).concat([p]);
+            const pts = state._vPts;
+            if (pts.length > 1) {
+              const ws = buildVariableWidths(
+                pts,
+                state.wmin,
+                state.wmax,
+                state.taper
+              );
+              strokeSDF(
+                state.rasterImg,
+                pts[pts.length - 2],
+                pts[pts.length - 1],
+                ws[pts.length - 1],
+                1.0,
+                state.color
+              );
+              redrawAll();
+            }
+            state.last = p;
+            break;
+          }
+
+          case "expand_polygon":
+            state.strokes[state.strokes.length - 1].points.push(p);
+            redrawAll();
+            break;
+
+          case "blend_modes": {
+            const r = state.size / 2;
+            for (let dy = -r; dy <= r; dy++) {
+              for (let dx = -r; dx <= r; dx++) {
+                if (dx * dx + dy * dy <= r * r) {
+                  blendPixelMode(
+                    state.rasterImg,
+                    (p.x + dx) | 0,
+                    (p.y + dy) | 0,
+                    { ...state.color, a: 200 },
+                    state.blend
+                  );
+                }
+              }
+            }
+            state.last = p;
+            redrawAll();
+            break;
+          }
+
+          case "circle_aa":
+            drawCircleAA(
+              state.rasterImg,
+              p.x,
+              p.y,
+              state.size * 0.5,
+              state.samples,
+              state.color
+            );
+            state.last = p;
+            redrawAll();
+            break;
+
+          case "flatten_bezier":
+            state.strokes[state.strokes.length - 1].points.push(p);
+            redrawAll();
+            break;
+
+          case "fxaa":
+            strokeStampedRaster(
+              state.rasterImg,
+              state.last,
+              p,
+              state.size,
+              state.spacing,
+              state.color
+            );
+            state.last = p;
+            redrawAll();
+            break;
+
+          case "tilt_brush": {
+            const dir = Math.atan2(p.y - state.last.y, p.x - state.last.x);
+            const a = state.size * 0.5 * state.ellipseRatio,
+              b = state.size * 0.5;
+            const prev = state.last;
+            const d = Math.hypot(p.x - prev.x, p.y - prev.y);
+            const step = Math.max(1, state.spacing * state.size * 0.5);
+            const n = Math.max(1, Math.floor(d / step));
+            for (let i = 1; i <= n; i++) {
+              const t = i / n;
+              const x = prev.x + (p.x - prev.x) * t,
+                y = prev.y + (p.y - prev.y) * t;
+              stampEllipseRaster(state.rasterImg, x, y, a, b, dir, state.color);
+            }
+            state.last = p;
+            redrawAll();
+            break;
+          }
+
+          case "predict_brush": {
+            const pred = predictPoint(
+              state.last,
+              p,
+              state.lookahead,
+              state.leash
+            );
+            strokeStampedRaster(
+              state.rasterImg,
+              state.last,
+              pred,
+              state.size,
+              state.spacing,
+              state.color
+            );
+            state.last = p;
+            redrawAll();
+            break;
+          }
+
+          case "boolean_diff_raster":
+            state._eraserPath = (state._eraserPath || []).concat([p]);
+            redrawAll();
+            break;
+        }
+      });
+
+      cv.addEventListener("pointerup", () => {
+        if (!state.down) return;
+        state.down = false;
+        state._prevSm = null;
+        state._one = null;
+        state._k2 = null;
+
+        if (
+          state.algo === "vector_erase" &&
+          state.eraser &&
+          state._eraserPath
+        ) {
+          const radius = state.size / 2;
+          const newStrokes = [];
+          for (const s of state.strokes) {
+            const segments = splitByEraser(s.points, state._eraserPath, radius);
+            if (segments.length === 0) {
+              newStrokes.push(s);
+              continue;
+            }
+            for (const seg of segments) {
+              newStrokes.push({ points: seg, color: s.color, size: s.size });
+            }
+          }
+          state.strokes = newStrokes;
+          state._eraserPath = null;
+          redrawAll();
         }
 
-        // 14) Variable width
-        function buildVariableWidths(pts, wmin, wmax, taper) {
-            const N = pts.length;
-            const w = new Array(N).fill(wmin);
-            let vmax = 1e-6;
-            for (let i = 1; i < N; i++)
-                vmax = Math.max(vmax, Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
-            for (let i = 0; i < N; i++) {
-                const v = i ? Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) : 0;
-                const t = v / Math.max(1e-6, vmax);
-                w[i] = wmin + (wmax - wmin) * t;
-            }
-            const L = N - 1, tp = Math.min(taper, L);
-            for (let i = 0; i < N; i++) {
-                const s = Math.min(1, Math.min(i / tp, (L - i) / tp));
-                w[i] = wmin + (w[i] - wmin) * s;
-            }
-            return w;
+        if (state.algo === "simplify_rdp") {
+          const s = state.strokes[state.strokes.length - 1];
+          s.points = simplifyRDP(s.points, state.rdp);
+          redrawAll();
         }
 
-        // 15) Polygon expansion
-        function expandStrokeToPolygon(pts, widths, join = 'miter', miterLimit = 10) {
-            if (pts.length < 2) return [];
-            const left = [], right = [];
-            for (let i = 0; i < pts.length; i++) {
-                const p = pts[i];
-                const w = widths[i] * 0.5;
-                const prev = pts[i - 1] || pts[i], next = pts[i + 1] || pts[i];
-                const vx = next.x - prev.x, vy = next.y - prev.y;
-                const len = Math.hypot(vx, vy) || 1;
-                const nx = -vy / len, ny = vx / len;
-                left.push({ x: p.x + nx * w, y: p.y + ny * w });
-                right.push({ x: p.x - nx * w, y: p.y - ny * w });
-            }
-            const poly = left.concat(right.reverse());
-            return { poly, join, miterLimit };
+        if (state.algo === "expand_polygon") {
+          const s = state.strokes[state.strokes.length - 1];
+          const ws = new Array(s.points.length).fill(state.size);
+          const { poly } = expandStrokeToPolygon(
+            s.points,
+            ws,
+            state.join,
+            state.miter
+          );
+          fillPolygon(ctx, poly, s.color, "nonzero");
+          putRaster();
         }
 
-        function fillPolygon(ctx, poly, color, rule = 'nonzero') {
-            if (!poly || poly.length < 3) return;
-            ctx.fillStyle = `rgb(${color.r},${color.g},${color.b})`;
-            ctx.beginPath();
-            ctx.moveTo(poly[0].x, poly[0].y);
-            for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
-            ctx.closePath();
-            ctx.fill(rule === 'evenodd' ? 'evenodd' : 'nonzero');
+        if (state.algo === "cr_centripetal") {
+          redrawAll();
         }
 
-        // 16) Blend modes
-        function blendPixelMode(img, x, y, src, mode) {
-            if (x < 0 || y < 0 || x >= img.width || y >= img.height) return;
-            const i = (y * img.width + x) * 4;
-            let R = img.data[i], G = img.data[i + 1], B = img.data[i + 2], A = img.data[i + 3] / 255;
-            const Sa = (src.a ?? 255) / 255, Sr = src.r, Sg = src.g, Sb = src.b;
-            const dr = R, dg = G, db = B;
-            let rr, gg, bb;
-            switch (mode) {
-                case 'multiply': rr = Sr * dr / 255; gg = Sg * dg / 255; bb = Sb * db / 255; break;
-                case 'screen': rr = 255 - (255 - Sr) * (255 - dr) / 255; gg = 255 - (255 - Sg) * (255 - dg) / 255; bb = 255 - (255 - Sb) * (255 - db) / 255; break;
-                case 'overlay': {
-                    const ov = (s, d) => d < 128 ? (2 * s * d / 255) : (255 - 2 * (255 - s) * (255 - d) / 255);
-                    rr = ov(Sr, dr); gg = ov(Sg, dg); bb = ov(Sb, db); break;
-                }
-                case 'darken': rr = Math.min(Sr, dr); gg = Math.min(Sg, dg); bb = Math.min(Sb, db); break;
-                case 'lighten': rr = Math.max(Sr, dr); gg = Math.max(Sg, dg); bb = Math.max(Sb, db); break;
-                default: rr = Sr; gg = Sg; bb = Sb;
+        if (state.algo === "flatten_bezier") {
+          const s = state.strokes[state.strokes.length - 1];
+          if (s.points.length >= 4) {
+            const out = [s.points[0]];
+            for (let i = 0; i <= s.points.length - 4; i += 3) {
+              flattenCubic(
+                s.points[i],
+                s.points[i + 1],
+                s.points[i + 2],
+                s.points[i + 3],
+                0.75,
+                out
+              );
             }
-            const outA = Sa + A * (1 - Sa);
-            const outR = Math.round((rr * Sa + dr * A * (1 - Sa)) / (outA || 1));
-            const outG = Math.round((gg * Sa + dg * A * (1 - Sa)) / (outA || 1));
-            const outB = Math.round((bb * Sa + db * A * (1 - Sa)) / (outA || 1));
-            img.data[i] = outR; img.data[i + 1] = outG; img.data[i + 2] = outB; img.data[i + 3] = Math.round(outA * 255);
-        }
-
-        // 17) AA Circle
-        function drawCircleAA(img, cx, cy, r, samples, color) {
-            stampCircleCoverage(img, cx, cy, r * 2, samples, color);
-        }
-
-        // 18) Bezier flattening
-        function flattenCubic(c0, c1, c2, c3, flat, out) {
-            const d = (p, a, b) => {
-                const vx = b.x - a.x, vy = b.y - a.y, L2 = vx * vx + vy * vy || 1;
-                const t = ((p.x - a.x) * vx + (p.y - a.y) * vy) / L2;
-                const nx = a.x + vx * t, ny = a.y + vy * t;
-                return Math.hypot(p.x - nx, p.y - ny);
-            };
-            const err = Math.max(d(c1, c0, c3), d(c2, c0, c3));
-            if (err <= flat) { out.push(c3); return; }
-            const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-            const c01 = mid(c0, c1), c12 = mid(c1, c2), c23 = mid(c2, c3);
-            const c012 = mid(c01, c12), c123 = mid(c12, c23);
-            const c0123 = mid(c012, c123);
-            flattenCubic(c0, c01, c012, c0123, flat, out);
-            flattenCubic(c0123, c123, c23, c3, flat, out);
-        }
-
-        // 19) FXAA
-        function fxaaPass(img) {
-            const w = img.width, h = img.height, src = img.data, dst = new Uint8ClampedArray(src);
-            const lum = (r, g, b) => (0.299 * r + 0.587 * g + 0.114 * b);
-            for (let y = 1; y < h - 1; y++) {
-                for (let x = 1; x < w - 1; x++) {
-                    const i = (y * w + x) * 4;
-                    const lC = lum(src[i], src[i + 1], src[i + 2]);
-                    const lN = lum(src[i - 4 * w], src[i - 4 * w + 1], src[i - 4 * w + 2]);
-                    const lS = lum(src[i + 4 * w], src[i + 4 * w + 1], src[i + 4 * w + 2]);
-                    const lE = lum(src[i + 4], src[i + 5], src[i + 6]);
-                    const lW = lum(src[i - 4], src[i - 3], src[i - 2]);
-                    const g = Math.abs(lN - lS) + Math.abs(lE - lW);
-                    if (g > 40) {
-                        const iN = i - 4 * w, iS = i + 4 * w, iE = i + 4, iW = i - 4;
-                        dst[i] = (src[i] + src[iN] + src[iS] + src[iE] + src[iW]) / 5 | 0;
-                        dst[i + 1] = (src[i + 1] + src[iN + 1] + src[iS + 1] + src[iE + 1] + src[iW + 1]) / 5 | 0;
-                        dst[i + 2] = (src[i + 2] + src[iN + 2] + src[iS + 2] + src[iE + 2] + src[iW + 2]) / 5 | 0;
-                    }
-                }
-            }
-            img.data.set(dst);
-        }
-
-        // 20) Ellipse stamp
-        function stampEllipseRaster(img, cx, cy, a, b, theta, color) {
-            const ct = Math.cos(theta), st = Math.sin(theta);
-            const x0 = Math.floor(cx - a - 1), x1 = Math.ceil(cx + a + 1);
-            const y0 = Math.floor(cy - b - 1), y1 = Math.ceil(cy + b + 1);
-            for (let y = y0; y <= y1; y++) {
-                for (let x = x0; x <= x1; x++) {
-                    const dx = x - cx, dy = y - cy;
-                    const ux = (dx * ct + dy * st) / a;
-                    const uy = (-dx * st + dy * ct) / b;
-                    if (ux * ux + uy * uy <= 1) blendPixel(img, x, y, { ...color, a: 255 });
-                }
-            }
-        }
-
-        // 21) Prediction
-        function predictPoint(prev, cur, lookahead, leash) {
-            const vx = cur.x - prev.x, vy = cur.y - prev.y;
-            const px = cur.x + vx, py = cur.y + vy;
-            return {
-                x: cur.x + (px - cur.x) * Math.min(1, lookahead / Math.hypot(vx, vy) || 0) * leash,
-                y: cur.y + (py - cur.y) * Math.min(1, lookahead / Math.hypot(vx, vy) || 0) * leash
-            };
-        }
-
-        // 22) Boolean diff (raster fallback)
-        function booleanDiffRaster(strokes, eraserPath, size, colorBG) {
-            const off = document.createElement('canvas');
-            off.width = W; off.height = H;
-            const octx = off.getContext('2d');
-            octx.fillStyle = `rgb(${colorBG.r},${colorBG.g},${colorBG.b})`;
-            octx.fillRect(0, 0, W, H);
-            octx.globalCompositeOperation = 'source-over';
-            for (const s of strokes) {
-                const pts = s.points;
-                const widths = new Array(pts.length).fill(s.size);
-                const { poly } = expandStrokeToPolygon(pts, widths, 'round', 10);
-                if (!poly.length) continue;
-                octx.fillStyle = `rgb(${s.color.r},${s.color.g},${s.color.b})`;
-                octx.beginPath();
-                octx.moveTo(poly[0].x, poly[0].y);
-                for (let i = 1; i < poly.length; i++) octx.lineTo(poly[i].x, poly[i].y);
-                octx.closePath();
-                octx.fill('nonzero');
-            }
-            octx.globalCompositeOperation = 'destination-out';
-            if (eraserPath && eraserPath.length > 1) {
-                octx.lineJoin = 'round'; octx.lineCap = 'round';
-                octx.lineWidth = size; octx.strokeStyle = '#000';
-                octx.beginPath();
-                octx.moveTo(eraserPath[0].x, eraserPath[0].y);
-                for (let i = 1; i < eraserPath.length; i++) octx.lineTo(eraserPath[i].x, eraserPath[i].y);
-                octx.stroke();
-            }
-            const im = octx.getImageData(0, 0, W, H).data;
-            for (let i = 0; i < im.length; i += 4) {
-                state.rasterImg.data[i] = im[i];
-                state.rasterImg.data[i + 1] = im[i + 1];
-                state.rasterImg.data[i + 2] = im[i + 2];
-                state.rasterImg.data[i + 3] = 255;
-            }
-        }
-
-        // =============== Pointer Handling ===============
-        cv.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            cv.setPointerCapture(e.pointerId);
-            snapshot();
-            state.down = true;
-            state.last = getPos(e);
-            state.emaPt = null;
-
-            if (state.algo === 'bezier' || state.algo === 'vector_erase') {
-                if (!state.eraser) {
-                    state.strokes.push({ points: [state.last], color: { ...state.color }, size: state.size });
-                } else {
-                    state._eraserPath = [state.last];
-                }
-            } else if (state.algo === 'bresenham' || state.algo === 'wu') {
-                const c = { ...state.color, a: 255 };
-                if (state.algo === 'bresenham')
-                    drawLineBresenham(state.rasterImg, state.last.x, state.last.y, state.last.x, state.last.y, c);
-                else
-                    drawLineWu(state.rasterImg, state.last.x, state.last.y, state.last.x, state.last.y, c);
-                redrawAll();
-            } else if (state.algo === 'cr_centripetal' || state.algo === 'simplify_rdp' ||
-                state.algo === 'expand_polygon' || state.algo === 'flatten_bezier') {
-                state.strokes.push({ points: [state.last], color: { ...state.color }, size: state.size });
-            } else if (state.algo === 'resample_equidistant') {
-                state._rawPts = [state.last];
-            } else if (state.algo === 'varwidth') {
-                state._vPts = [state.last];
-            } else if (state.algo === 'boolean_diff_raster') {
-                state._eraserPath = [state.last];
-            } else {
-                stampCircleRaster(state.rasterImg, state.last.x, state.last.y, state.size, state.color);
-                redrawAll();
-            }
-        });
-
-        cv.addEventListener('pointermove', (e) => {
-            e.preventDefault();
-            if (!state.down) return;
-            const p = getPos(e);
-            const col = { ...state.color, a: 255 };
-
-            switch (state.algo) {
-                case 'bresenham':
-                    drawLineBresenham(state.rasterImg, state.last.x, state.last.y, p.x, p.y, col);
-                    state.last = p; redrawAll(); break;
-
-                case 'wu':
-                    drawLineWu(state.rasterImg, state.last.x, state.last.y, p.x, p.y, col);
-                    state.last = p; redrawAll(); break;
-
-                case 'round':
-                    strokeStampedRaster(state.rasterImg, state.last, p, state.size, state.spacing, state.color);
-                    state.last = p; redrawAll(); break;
-
-                case 'ema_brush': {
-                    const sm = state.emaPt = ema(state.emaPt, p, state.emaA);
-                    const prev = state._prevSm || sm;
-                    strokeStampedRaster(state.rasterImg, prev, sm, state.size, state.spacing, state.color);
-                    state._prevSm = sm; state.last = p; redrawAll(); break;
-                }
-
-                case 'bezier':
-                    state.strokes[state.strokes.length - 1].points.push(p);
-                    redrawAll(); break;
-
-                case 'vector_erase':
-                    if (state.eraser) {
-                        state._eraserPath.push(p); redrawAll();
-                    } else {
-                        state.strokes[state.strokes.length - 1].points.push(p); redrawAll();
-                    }
-                    break;
-
-                case 'coverage_aa':
-                    stampCircleCoverage(state.rasterImg, p.x, p.y, state.size, state.samples, state.color);
-                    state.last = p; redrawAll(); break;
-
-                case 'sdf_brush':
-                    strokeSDF(state.rasterImg, state.last, p, state.size, state.hardness, state.color);
-                    state.last = p; redrawAll(); break;
-
-                case 'oneeuro_brush': {
-                    state._one ||= new OneEuro(state.minCutoff, state.beta);
-                    const t = performance.now() / 1000;
-                    const sm = state._one.update(p, t);
-                    const prev = state._prevSm || sm;
-                    strokeStampedRaster(state.rasterImg, prev, sm, state.size, state.spacing, state.color);
-                    state._prevSm = sm; state.last = p; redrawAll(); break;
-                }
-
-                case 'kalman_brush': {
-                    state._k2 ||= new Kalman2D(state.kR, state.kQ);
-                    const t = performance.now() / 1000;
-                    const sm = state._k2.update(p, t);
-                    const prev = state._prevSm || sm;
-                    strokeStampedRaster(state.rasterImg, prev, sm, state.size, state.spacing, state.color);
-                    state._prevSm = sm; state.last = p; redrawAll(); break;
-                }
-
-                case 'cr_centripetal':
-                    state.strokes[state.strokes.length - 1].points.push(p);
-                    redrawAll(); break;
-
-                case 'resample_equidistant': {
-                    state._rawPts = (state._rawPts || []).concat([p]);
-                    const rs = resampleEquidistant(state._rawPts, state.resample);
-                    if (rs.length > 1) {
-                        strokeStampedRaster(state.rasterImg, rs[rs.length - 2], rs[rs.length - 1], state.size, 0.5, state.color);
-                        redrawAll();
-                    }
-                    state.last = p; break;
-                }
-
-                case 'simplify_rdp':
-                    state.strokes[state.strokes.length - 1].points.push(p);
-                    redrawAll(); break;
-
-                case 'varwidth': {
-                    state._vPts = (state._vPts || []).concat([p]);
-                    const pts = state._vPts;
-                    if (pts.length > 1) {
-                        const ws = buildVariableWidths(pts, state.wmin, state.wmax, state.taper);
-                        strokeSDF(state.rasterImg, pts[pts.length - 2], pts[pts.length - 1], ws[pts.length - 1], 1.0, state.color);
-                        redrawAll();
-                    }
-                    state.last = p; break;
-                }
-
-                case 'expand_polygon':
-                    state.strokes[state.strokes.length - 1].points.push(p);
-                    redrawAll(); break;
-
-                case 'blend_modes': {
-                    const r = state.size / 2;
-                    for (let dy = -r; dy <= r; dy++) {
-                        for (let dx = -r; dx <= r; dx++) {
-                            if (dx * dx + dy * dy <= r * r) {
-                                blendPixelMode(state.rasterImg, (p.x + dx) | 0, (p.y + dy) | 0, { ...state.color, a: 200 }, state.blend);
-                            }
-                        }
-                    }
-                    state.last = p; redrawAll(); break;
-                }
-
-                case 'circle_aa':
-                    drawCircleAA(state.rasterImg, p.x, p.y, state.size * 0.5, state.samples, state.color);
-                    state.last = p; redrawAll(); break;
-
-                case 'flatten_bezier':
-                    state.strokes[state.strokes.length - 1].points.push(p);
-                    redrawAll(); break;
-
-                case 'fxaa':
-                    strokeStampedRaster(state.rasterImg, state.last, p, state.size, state.spacing, state.color);
-                    state.last = p; redrawAll(); break;
-
-                case 'tilt_brush': {
-                    const dir = Math.atan2(p.y - state.last.y, p.x - state.last.x);
-                    const a = state.size * 0.5 * state.ellipseRatio, b = state.size * 0.5;
-                    const prev = state.last;
-                    const d = Math.hypot(p.x - prev.x, p.y - prev.y);
-                    const step = Math.max(1, state.spacing * state.size * 0.5);
-                    const n = Math.max(1, Math.floor(d / step));
-                    for (let i = 1; i <= n; i++) {
-                        const t = i / n;
-                        const x = prev.x + (p.x - prev.x) * t, y = prev.y + (p.y - prev.y) * t;
-                        stampEllipseRaster(state.rasterImg, x, y, a, b, dir, state.color);
-                    }
-                    state.last = p; redrawAll(); break;
-                }
-
-                case 'predict_brush': {
-                    const pred = predictPoint(state.last, p, state.lookahead, state.leash);
-                    strokeStampedRaster(state.rasterImg, state.last, pred, state.size, state.spacing, state.color);
-                    state.last = p; redrawAll(); break;
-                }
-
-                case 'boolean_diff_raster':
-                    state._eraserPath = (state._eraserPath || []).concat([p]);
-                    redrawAll(); break;
-            }
-        });
-
-        cv.addEventListener('pointerup', () => {
-            if (!state.down) return;
-            state.down = false;
-            state._prevSm = null;
-            state._one = null;
-            state._k2 = null;
-
-            if (state.algo === 'vector_erase' && state.eraser && state._eraserPath) {
-                const radius = state.size / 2;
-                const newStrokes = [];
-                for (const s of state.strokes) {
-                    const segments = splitByEraser(s.points, state._eraserPath, radius);
-                    if (segments.length === 0) {
-                        newStrokes.push(s);
-                        continue;
-                    }
-                    for (const seg of segments) {
-                        newStrokes.push({ points: seg, color: s.color, size: s.size });
-                    }
-                }
-                state.strokes = newStrokes;
-                state._eraserPath = null;
-                redrawAll();
-            }
-
-            if (state.algo === 'simplify_rdp') {
-                const s = state.strokes[state.strokes.length - 1];
-                s.points = simplifyRDP(s.points, state.rdp);
-                redrawAll();
-            }
-
-            if (state.algo === 'expand_polygon') {
-                const s = state.strokes[state.strokes.length - 1];
-                const ws = new Array(s.points.length).fill(state.size);
-                const { poly } = expandStrokeToPolygon(s.points, ws, state.join, state.miter);
-                fillPolygon(ctx, poly, s.color, 'nonzero');
-                putRaster();
-            }
-
-            if (state.algo === 'cr_centripetal') {
-                redrawAll();
-            }
-
-            if (state.algo === 'flatten_bezier') {
-                const s = state.strokes[state.strokes.length - 1];
-                if (s.points.length >= 4) {
-                    const out = [s.points[0]];
-                    for (let i = 0; i <= s.points.length - 4; i += 3) {
-                        flattenCubic(s.points[i], s.points[i + 1], s.points[i + 2], s.points[i + 3], 0.75, out);
-                    }
-                    for (let i = 1; i < out.length; i++) {
-                        drawLineBresenham(state.rasterImg, out[i - 1].x | 0, out[i - 1].y | 0, out[i].x | 0, out[i].y | 0, { ...state.color, a: 255 });
-                    }
-                    redrawAll();
-                }
-            }
-
-            if (state.algo === 'fxaa') {
-                fxaaPass(state.rasterImg);
-                redrawAll();
-            }
-
-            if (state.algo === 'boolean_diff_raster' && state._eraserPath) {
-                booleanDiffRaster(state.strokes, state._eraserPath, state.size, state.bg);
-                state._eraserPath = null;
-                redrawAll();
-            }
-        });
-
-        cv.addEventListener('pointercancel', () => {
-            state.down = false;
-            state._prevSm = null;
-            state._one = null;
-            state._k2 = null;
-        });
-
-        function getPos(e) {
-            const r = cv.getBoundingClientRect();
-            return { x: Math.round(e.clientX - r.left), y: Math.round(e.clientY - r.top) };
-        }
-
-        // =============== UI Wiring ===============
-        ui.algo.addEventListener('change', () => { state.algo = ui.algo.value; updateCode(); });
-        ui.color.addEventListener('input', () => { state.color = hexToRgb(ui.color.value); });
-        ui.bg.addEventListener('input', () => {
-            state.bg = hexToRgb(ui.bg.value);
-            snapshot();
-            const { r, g, b } = state.bg;
-            for (let i = 0; i < state.rasterImg.data.length; i += 4) {
-                state.rasterImg.data[i] = r;
-                state.rasterImg.data[i + 1] = g;
-                state.rasterImg.data[i + 2] = b;
-                state.rasterImg.data[i + 3] = 255;
+            for (let i = 1; i < out.length; i++) {
+              drawLineBresenham(
+                state.rasterImg,
+                out[i - 1].x | 0,
+                out[i - 1].y | 0,
+                out[i].x | 0,
+                out[i].y | 0,
+                { ...state.color, a: 255 }
+              );
             }
             redrawAll();
-        });
-        ui.size.addEventListener('input', () => { state.size = +ui.size.value; });
-        ui.spacing.addEventListener('input', () => { state.spacing = +ui.spacing.value; });
-        ui.ema.addEventListener('input', () => { state.emaA = +ui.ema.value; });
-        ui.eraser.addEventListener('change', () => { state.eraser = ui.eraser.checked; });
-        ui.join.addEventListener('change', () => { state.join = ui.join.value; });
-        ui.blend.addEventListener('change', () => { state.blend = ui.blend.value; });
+          }
+        }
 
-        ['hardness', 'samples', 'resample', 'rdp', 'wmin', 'wmax', 'taper', 'minCutoff', 'beta', 'kR', 'kQ', 'miter', 'ellipseRatio', 'lookahead', 'leash']
-            .forEach(id => document.getElementById(id).addEventListener('input', () => state[id] = +document.getElementById(id).value));
+        if (state.algo === "fxaa") {
+          fxaaPass(state.rasterImg);
+          redrawAll();
+        }
 
-        ui.copyCode.addEventListener('click', () => {
-            navigator.clipboard?.writeText(ui.code.textContent).then(() => {
-                ui.copyCode.textContent = 'コピーしました';
-                setTimeout(() => ui.copyCode.textContent = 'コードをコピー', 1200);
-            });
-        });
-        ui.toggleCode.addEventListener('click', () => {
-            ui.codeWrap.classList.toggle('hidden');
-        });
+        if (state.algo === "boolean_diff_raster" && state._eraserPath) {
+          booleanDiffRaster(
+            state.strokes,
+            state._eraserPath,
+            state.size,
+            state.bg
+          );
+          state._eraserPath = null;
+          redrawAll();
+        }
+      });
 
-        // =============== Code Viewer ===============
-        const CODE = {
-            bresenham: `// Bresenham の整数演算直線（AAなし）
+      cv.addEventListener("pointercancel", () => {
+        state.down = false;
+        state._prevSm = null;
+        state._one = null;
+        state._k2 = null;
+      });
+
+      function getPos(e) {
+        const r = cv.getBoundingClientRect();
+        return {
+          x: Math.round(e.clientX - r.left),
+          y: Math.round(e.clientY - r.top),
+        };
+      }
+
+      // =============== UI Wiring ===============
+      ui.algo.addEventListener("change", () => {
+        state.algo = ui.algo.value;
+        updateCode();
+      });
+      ui.color.addEventListener("input", () => {
+        state.color = hexToRgb(ui.color.value);
+      });
+      ui.bg.addEventListener("input", () => {
+        state.bg = hexToRgb(ui.bg.value);
+        snapshot();
+        const { r, g, b } = state.bg;
+        for (let i = 0; i < state.rasterImg.data.length; i += 4) {
+          state.rasterImg.data[i] = r;
+          state.rasterImg.data[i + 1] = g;
+          state.rasterImg.data[i + 2] = b;
+          state.rasterImg.data[i + 3] = 255;
+        }
+        redrawAll();
+      });
+      ui.size.addEventListener("input", () => {
+        state.size = +ui.size.value;
+      });
+      ui.spacing.addEventListener("input", () => {
+        state.spacing = +ui.spacing.value;
+      });
+      ui.ema.addEventListener("input", () => {
+        state.emaA = +ui.ema.value;
+      });
+      ui.eraser.addEventListener("change", () => {
+        state.eraser = ui.eraser.checked;
+      });
+      ui.join.addEventListener("change", () => {
+        state.join = ui.join.value;
+      });
+      ui.blend.addEventListener("change", () => {
+        state.blend = ui.blend.value;
+      });
+
+      [
+        "hardness",
+        "samples",
+        "resample",
+        "rdp",
+        "wmin",
+        "wmax",
+        "taper",
+        "minCutoff",
+        "beta",
+        "kR",
+        "kQ",
+        "miter",
+        "ellipseRatio",
+        "lookahead",
+        "leash",
+      ].forEach((id) =>
+        document
+          .getElementById(id)
+          .addEventListener(
+            "input",
+            () => (state[id] = +document.getElementById(id).value)
+          )
+      );
+
+      ui.copyCode.addEventListener("click", () => {
+        navigator.clipboard?.writeText(ui.code.textContent).then(() => {
+          ui.copyCode.textContent = "コピーしました";
+          setTimeout(() => (ui.copyCode.textContent = "コードをコピー"), 1200);
+        });
+      });
+      ui.toggleCode.addEventListener("click", () => {
+        ui.codeWrap.classList.toggle("hidden");
+      });
+
+      // =============== Code Viewer ===============
+      const CODE = {
+        bresenham: `// Bresenham の整数演算直線（AAなし）
 function drawLineBresenham(img, x0,y0,x1,y1, col){
   x0|=0; y0|=0; x1|=0; y1|=0;
   const dx = Math.abs(x1-x0), sx = x0<x1?1:-1;
@@ -1302,7 +2065,7 @@ function drawLineBresenham(img, x0,y0,x1,y1, col){
   }
 }`,
 
-            wu: `// Xiaolin Wu のアンチエイリアス直線
+        wu: `// Xiaolin Wu のアンチエイリアス直線
 function drawLineWu(img, x0,y0,x1,y1, col){
   // 垂直線の特別処理
   if (Math.abs(x1-x0) < 0.001){
@@ -1324,7 +2087,7 @@ function drawLineWu(img, x0,y0,x1,y1, col){
   // 両端点の処理と中央ループで隣接2ピクセルにα値を配分
 }`,
 
-            round: `// 円スタンプの列を一定間隔で打ってストローク化
+        round: `// 円スタンプの列を一定間隔で打ってストローク化
 function strokeStampedRaster(img, p0, p1, size, spacing, color){
   const d = Math.hypot(p1.x-p0.x, p1.y-p0.y);
   const step = Math.max(1e-6, spacing*size*0.5);
@@ -1337,7 +2100,7 @@ function strokeStampedRaster(img, p0, p1, size, spacing, color){
   }
 }`,
 
-            ema_brush: `// 指数移動平均 (EMA) で平滑化
+        ema_brush: `// 指数移動平均 (EMA) で平滑化
 function ema(prevPt, curPt, alpha){
   if(!prevPt) return {...curPt};
   return { 
@@ -1346,7 +2109,7 @@ function ema(prevPt, curPt, alpha){
   };
 }`,
 
-            bezier: `// Catmull-Rom スプラインを三次 Bezier で近似
+        bezier: `// Catmull-Rom スプラインを三次 Bezier で近似
 function drawStrokeCR(ctx, pts, width, color){
   if(pts.length<2) return;
   ctx.strokeStyle = \`rgb(\${color.r},\${color.g},\${color.b})\`;
@@ -1370,7 +2133,7 @@ function drawStrokeCR(ctx, pts, width, color){
   ctx.stroke();
 }`,
 
-            vector_erase: `// 消しゴム軌跡の半径近傍でポリラインを分割
+        vector_erase: `// 消しゴム軌跡の半径近傍でポリラインを分割
 function splitByEraser(points, eraserPath, radius){
   const out=[]; 
   let cur=[];
@@ -1393,7 +2156,7 @@ function splitByEraser(points, eraserPath, radius){
   return out;
 }`,
 
-            coverage_aa: `// サブピクセル・カバレッジAA
+        coverage_aa: `// サブピクセル・カバレッジAA
 function stampCircleCoverage(img, cx, cy, size, samples, color){
   const r = size/2, r2 = r*r;
   const s = Math.max(1, samples|0);
@@ -1420,7 +2183,7 @@ function stampCircleCoverage(img, cx, cy, size, samples, color){
   }
 }`,
 
-            sdf_brush: `// SDF（Signed Distance Field）ブラシ
+        sdf_brush: `// SDF（Signed Distance Field）ブラシ
 function strokeSDF(img, p0, p1, size, hardness, color){
   const r = size*0.5;
   const soft = Math.max(1e-6, r*(1-hardness));
@@ -1442,7 +2205,7 @@ function strokeSDF(img, p0, p1, size, hardness, color){
   }
 }`,
 
-            oneeuro_brush: `// One Euro Filter - 低遅延適応型フィルタ
+        oneeuro_brush: `// One Euro Filter - 低遅延適応型フィルタ
 class OneEuro {
   constructor(minCutoff=1.0, beta=0.0, dcutoff=1.0){
     this.minCutoff=minCutoff;
@@ -1471,7 +2234,7 @@ class OneEuro {
   }
 }`,
 
-            kalman_brush: `// カルマンフィルタ - 定速モデル
+        kalman_brush: `// カルマンフィルタ - 定速モデル
 class Kalman2D {
   constructor(R=0.05, Q=0.01){
     // R: 観測ノイズ、Q: プロセスノイズ
@@ -1488,7 +2251,7 @@ class Kalman2D {
   }
 }`,
 
-            cr_centripetal: `// セントリペタル Catmull-Rom
+        cr_centripetal: `// セントリペタル Catmull-Rom
 function drawStrokeCR_Centripetal(ctx, pts, width, color){
   // パラメータtを弦長の平方根で設定
   const T = (a,b)=> Math.pow(Math.hypot(b.x-a.x, b.y-a.y), 0.5);
@@ -1508,7 +2271,7 @@ function drawStrokeCR_Centripetal(ctx, pts, width, color){
   }
 }`,
 
-            resample_equidistant: `// 等長リサンプリング
+        resample_equidistant: `// 等長リサンプリング
 function resampleEquidistant(pts, ds){
   const out=[pts[0]];
   let acc=0; // 累積距離
@@ -1531,7 +2294,7 @@ function resampleEquidistant(pts, ds){
   return out;
 }`,
 
-            simplify_rdp: `// Ramer-Douglas-Peucker 簡略化
+        simplify_rdp: `// Ramer-Douglas-Peucker 簡略化
 function simplifyRDP(pts, eps){
   if(pts.length<=2) return pts;
   
@@ -1552,7 +2315,7 @@ function simplifyRDP(pts, eps){
   }
 }`,
 
-            varwidth: `// 速度→太さマッピング＋テーパー
+        varwidth: `// 速度→太さマッピング＋テーパー
 function buildVariableWidths(pts, wmin, wmax, taper){
   const N=pts.length;
   const w=new Array(N);
@@ -1572,7 +2335,7 @@ function buildVariableWidths(pts, wmin, wmax, taper){
   return w;
 }`,
 
-            expand_polygon: `// ストロークの面化（オフセット→ポリゴン）
+        expand_polygon: `// ストロークの面化（オフセット→ポリゴン）
 function expandStrokeToPolygon(pts, widths, join='miter', miterLimit=10){
   const left=[], right=[];
   
@@ -1588,7 +2351,7 @@ function expandStrokeToPolygon(pts, widths, join='miter', miterLimit=10){
   return {poly, join, miterLimit};
 }`,
 
-            blend_modes: `// ブレンドモード実装
+        blend_modes: `// ブレンドモード実装
 function blendPixelMode(img, x,y, src, mode){
   const dr=R, dg=G, db=B; // 下地
   const Sr=src.r, Sg=src.g, Sb=src.b; // 前景
@@ -1610,13 +2373,13 @@ function blendPixelMode(img, x,y, src, mode){
   }
 }`,
 
-            circle_aa: `// アンチエイリアス円（カバレッジベース）
+        circle_aa: `// アンチエイリアス円（カバレッジベース）
 function drawCircleAA(img, cx, cy, r, samples, color){
   // stampCircleCoverageを流用
   stampCircleCoverage(img, cx, cy, r*2, samples, color);
 }`,
 
-            flatten_bezier: `// Bezier適応平坦化
+        flatten_bezier: `// Bezier適応平坦化
 function flattenCubic(c0,c1,c2,c3, flat, out){
   // 制御点から直線への最大距離
   const err = Math.max(
@@ -1637,7 +2400,7 @@ function flattenCubic(c0,c1,c2,c3, flat, out){
   }
 }`,
 
-            fxaa: `// FXAA (Fast Approximate Anti-Aliasing)
+        fxaa: `// FXAA (Fast Approximate Anti-Aliasing)
 function fxaaPass(img){
   const lum=(r,g,b)=> (0.299*r+0.587*g+0.114*b);
   
@@ -1660,7 +2423,7 @@ function fxaaPass(img){
   }
 }`,
 
-            tilt_brush: `// 傾き楕円スタンプ
+        tilt_brush: `// 傾き楕円スタンプ
 function stampEllipseRaster(img, cx, cy, a, b, theta, color){
   const ct=Math.cos(theta), st=Math.sin(theta);
   
@@ -1677,7 +2440,7 @@ function stampEllipseRaster(img, cx, cy, a, b, theta, color){
   }
 }`,
 
-            predict_brush: `// 予測ストローク（lookahead/leash）
+        predict_brush: `// 予測ストローク（lookahead/leash）
 function predictPoint(prev, cur, lookahead, leash){
   // 速度ベクトルから予測点を計算
   const vx=cur.x-prev.x, vy=cur.y-prev.y;
@@ -1691,7 +2454,7 @@ function predictPoint(prev, cur, lookahead, leash){
   };
 }`,
 
-            boolean_diff_raster: `// ベクター差集合（ラスタfallback）
+        boolean_diff_raster: `// ベクター差集合（ラスタfallback）
 function booleanDiffRaster(strokes, eraserPath, size, colorBG){
   // オフスクリーンキャンバスで合成
   const off=document.createElement('canvas');
@@ -1713,15 +2476,14 @@ function booleanDiffRaster(strokes, eraserPath, size, colorBG){
   // 結果をメインラスタに転写
   const im = octx.getImageData(0,0,W,H);
   state.rasterImg.data.set(im.data);
-}`
-        };
+}`,
+      };
 
-        function updateCode() {
-            ui.code.textContent = CODE[state.algo] || '// No code available for this algorithm';
-        }
-        updateCode();
-
+      function updateCode() {
+        ui.code.textContent =
+          CODE[state.algo] || "// No code available for this algorithm";
+      }
+      updateCode();
     </script>
-</body>
-
+  </body>
 </html>
