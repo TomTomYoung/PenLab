@@ -1,11 +1,10 @@
-%%html
 <!doctype html>
 <html lang="ja">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Brush Algorithm Lab - Complete Edition</title>
+    <title>ブラシ描画｜PenLab</title>
     <style>
         :root {
             --panel: 380px;
@@ -260,13 +259,60 @@
             font-size: 11px;
             font-weight: 500;
         }
+        /* 作業中のキャンバスを作り直さず、表示領域だけを調整する。 */
+        :root { --codeH: clamp(135px, 24vh, 280px); }
+        body { grid-template-columns: minmax(300px, min(34vw, 370px)) minmax(0,1fr); grid-template-rows: minmax(0,1fr); background:#f4f6fb; }
+        #left, #right, fieldset, label, #codeWrap, #codeHead { min-width:0; }
+        #left { min-height:0; overflow:auto; }
+        #left fieldset { flex:none; margin-inline:0; background:#fff; }
+        #left label:has(select#algo), #left label:has(select#mode) {display:block; font-size:13px;}
+        #algo, #mode { display:block; width:100%; margin-top:5px; font-size:14px; padding:7px 5px; color:#173b80; border:1px solid #b2c5eb; border-radius:6px; background:white; }
+        #left .status, #hint { font-size:12px; line-height:1.6; color:#526176; }
+        #right { grid-template-rows:auto minmax(300px,1fr) auto; }
+        #toolbar { padding:8px 10px; gap:8px; background:#fff; color:#334155; font-size:13px; border-radius:9px; display:flex; flex-wrap:wrap; }
+        #toolbar button, #codeHead button {font-size:13px; height:34px; padding:0 10px; white-space:nowrap;}
+        #toolbar #undo, #toolbar #redo {background:#224ec6; color:white; border:1px solid #2146af;}
+        #toolbar button:hover, #codeHead button:hover {filter:brightness(.94)}
+        #toolbar #clear {background:#fff; color:#ac3147; border:1px solid #edc2c6;}
+        #toolbar #save, #toolbar #savePng {background:#e9f5f1; color:#16634d; border:1px solid #bbded2;}
+        #toolbar .actions { display:flex; gap:6px; flex-wrap:wrap; }
+        #wrap, #canvasWrap { min-width:0; min-height:0; background-color:#e9edf5; background-image:radial-gradient(#c6cfe1 .8px,transparent .8px); background-size:12px 12px; }
+        #cv, #preview { position:absolute; inset:0; margin:auto; touch-action:none; }
+        #codeHead {gap:6px;flex-wrap:wrap;padding:7px 10px;background:#fff;}
+        #codeHead strong {font-size:13px;color:#334155}
+        .labnav { display:flex; margin-bottom:8px; gap:3px; align-items:center; flex-wrap:wrap; }
+        .labnav a { padding:7px; text-decoration:none; color:#415274; border-radius:6px; font-size:13px; font-weight:650; }
+        .labnav a:first-child {font-size:17px; color:#162e58; letter-spacing:-.04em;margin-right:auto;}
+        .labnav a:hover, .labnav [aria-current] {background:#dbe6ff;color:#173fa8;}
+        button:disabled {opacity:.42; cursor:default}
+        #settings {display:none}
+        @media(max-width:820px) {
+            #settings {display:block; background:#e7edfa; color:#193877; border:1px solid #cbdaf3; border-radius:6px; padding:7px 12px; margin:0 0 8px; font-size:14px; width:100%}
+            #left:not(.expanded) fieldset:not(:first-of-type) {display:none}
+            #left.expanded {max-height:59svh; overflow:auto}
+            #left .labnav {margin:0}
+            #left {gap:6px}
+            #left fieldset {margin-bottom:0}
+            body { display:block; padding:8px; height:auto; }
+            #left { max-height:none; padding:0 4px 3px; margin-bottom:8px; }
+            #right { grid-template-rows:auto clamp(260px,46svh,520px) auto; gap:8px; }
+            #left input[type=range] {width:min(36vw,140px)}
+            #toolbar {gap:6px; padding:7px;}
+            #toolbar button {padding:0 8px}
+            #toolbar .actions {width:100%}
+            #toolbar .actions button {flex:1}
+            #codeHead .row {gap:4px}
+            #codeHead button {padding:0 7px}
+            .labnav a {padding:5px;}
+        }
     </style>
 </head>
 
 <body>
     <div id="left">
+        <nav class="labnav" aria-label="実験の切り替え"><a href="./index.html">PenLab</a><a href="pen.html">ペン</a><a href="brush.html" aria-current="page">ブラシ</a><a href="undo_redo.html">履歴</a></nav>
         <fieldset>
-            <legend>Algorithm Mode</legend>
+            <legend>アルゴリズム選択</legend>
             <label>
                 <span>ブラシモード</span>
                 <select id="mode">
@@ -297,7 +343,7 @@
         </fieldset>
 
         <fieldset>
-            <legend>Basic Parameters</legend>
+            <legend>基本設定</legend>
             <label>
                 <span>色</span>
                 <input id="color" type="color" value="#2563eb" />
@@ -321,7 +367,7 @@
         </fieldset>
 
         <fieldset>
-            <legend>Advanced</legend>
+            <legend>詳細設定</legend>
             <label>
                 <span>ブレンドモード</span>
                 <select id="blend">
@@ -350,7 +396,7 @@
         </fieldset>
 
         <fieldset>
-            <legend>Mode Specific</legend>
+            <legend>方式別の設定</legend>
             <label>
                 <span>硬さ <span class="param-value" id="hardVal">0.5</span></span>
                 <input id="hard" type="range" min="0" max="1" step="0.01" value="0.5" />
@@ -380,22 +426,17 @@
                 <input id="smK" type="range" min="0" max="1" step="0.01" value="0.5" />
             </label>
         </fieldset>
-
-        <fieldset>
-            <legend>Actions</legend>
-            <div class="row">
-                <button id="undo">↶ Undo</button>
-                <button id="redo">↷ Redo</button>
-            </div>
-            <div class="row" style="margin-top:8px">
-                <button id="clear">Clear</button>
-                <button id="save" class="primary">Save PNG</button>
-            </div>
-        </fieldset>
     </div>
 
+    <button type="button" id="settings" aria-controls="left" aria-expanded="false">＋ 色・太さ・ブラシの設定</button>
     <div id="right">
         <div id="toolbar">
+            <div class="actions">
+                <button id="undo" title="元に戻す (Ctrl+Z)">↶ Undo</button>
+                <button id="redo" title="やり直す (Ctrl+Y)">↷ Redo</button>
+                <button id="clear">全消去</button>
+                <button id="save">PNG保存</button>
+            </div>
             <span class="mode-info" id="modeInfo">ソフトエッジ</span>
             <span id="stats">0 x 0 px</span>
         </div>
@@ -407,10 +448,10 @@
 
         <div id="codeWrap">
             <div id="codeHead">
-                <strong>Implementation</strong>
+                <strong>実装コード</strong>
                 <div class="row">
-                    <button id="copy">Copy Code</button>
-                    <button id="toggle">Toggle View</button>
+                    <button id="copy">コピー</button>
+                    <button id="toggle">表示切替</button>
                 </div>
             </div>
             <pre id="code"></pre>
@@ -437,16 +478,15 @@
 
         // Paint layer (offscreen)
         const paint = document.createElement('canvas');
-        const pctx = paint.getContext('2d');
+        const pctx = paint.getContext('2d', {willReadFrequently: true});
 
         // Smudge buffer
         const smudgeBuffer = document.createElement('canvas');
         const smudgeCtx = smudgeBuffer.getContext('2d');
 
         function resize() {
-            const r = $('#wrap').getBoundingClientRect();
-            W = Math.max(600, r.width | 0);
-            H = Math.max(400, r.height | 0);
+            W = cv.parentNode.clientWidth;
+            H = cv.parentNode.clientHeight;
 
             const s = dpr();
             cv.width = (W * s) | 0;
@@ -459,7 +499,6 @@
             $('#stats').textContent = `${W} x ${H} px`;
             redraw();
         }
-        window.addEventListener('resize', resize);
 
         // ===== UI State =====
         const ui = {
@@ -529,26 +568,42 @@
         const redoStack = [];
         const maxHistory = 50;
 
+        // 絵の具と拡散の状態を対で保存。復元直後は次に描くまで拡散を止める。
+        let diffusing = false;
+        function capture() {
+            return {
+                image: pctx.getImageData(0, 0, W, H),
+                pigment: water.hasPigment ? water.data.slice() : null
+            };
+        }
+
+        function restore(frame) {
+            diffusing = false;
+            waterSteps = 0;
+            water.temp.fill(0);
+            water.hasPigment = !!frame.pigment;
+            if (frame.pigment) water.data.set(frame.pigment);
+            else water.data.fill(0);
+            pctx.putImageData(frame.image, 0, 0);
+            redraw();
+        }
+
         function snapshot() {
-            if (history.length >= maxHistory) history.shift();
-            history.push(pctx.getImageData(0, 0, paint.width, paint.height));
+            history.push(capture());
+            if (history.length > maxHistory) history.shift();
             redoStack.length = 0;
         }
 
         function undo() {
-            if (!history.length) return;
-            const current = pctx.getImageData(0, 0, paint.width, paint.height);
-            redoStack.push(current);
-            pctx.putImageData(history.pop(), 0, 0);
-            redraw();
+            if (!history.length || isDrawing) return;
+            redoStack.push(capture());
+            restore(history.pop());
         }
 
         function redo() {
-            if (!redoStack.length) return;
-            const current = pctx.getImageData(0, 0, paint.width, paint.height);
-            history.push(current);
-            pctx.putImageData(redoStack.pop(), 0, 0);
-            redraw();
+            if (!redoStack.length || isDrawing) return;
+            history.push(capture());
+            restore(redoStack.pop());
         }
 
         // ===== Paper Texture =====
@@ -557,22 +612,11 @@
         let heightMap = null;
 
         function generateNoiseTexture(size = 256, minVal = 180, range = 60) {
-            const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = size;
-            const ctx = canvas.getContext('2d');
-            const imageData = ctx.createImageData(size, size);
-
-            for (let y = 0; y < size; y++) {
-                for (let x = 0; x < size; x++) {
-                    const idx = (y * size + x) * 4;
-                    const val = minVal + Math.floor(Math.random() * range);
-                    imageData.data[idx] = imageData.data[idx + 1] = imageData.data[idx + 2] = val;
-                    imageData.data[idx + 3] = 255;
-                }
+            const data = new Uint8Array(size * size);
+            for (let i = 0; i < data.length; i++) {
+                data[i] = minVal + Math.floor(Math.random() * range);
             }
-
-            ctx.putImageData(imageData, 0, 0);
-            return canvas;
+            return {data, width: size, height: size};
         }
 
         function buildTextures() {
@@ -583,12 +627,9 @@
 
         function sampleTexture(texture, scale, x, y) {
             if (!texture) return 1;
-            const s = scale;
-            const tx = ((x | 0) % (texture.width * s)) / s;
-            const ty = ((y | 0) % (texture.height * s)) / s;
-            const ctx = texture.getContext('2d');
-            const pixel = ctx.getImageData(tx | 0, ty | 0, 1, 1).data[0];
-            return pixel / 255;
+            const tx = ((Math.floor(x / scale) % texture.width) + texture.width) % texture.width;
+            const ty = ((Math.floor(y / scale) % texture.height) + texture.height) % texture.height;
+            return texture.data[ty * texture.width + tx] / 255;
         }
 
         // ===== Water Simulation =====
@@ -602,13 +643,14 @@
 
         function initWater() {
             const s = water.scale;
-            water.width = Math.max(64, (W / s) | 0);
-            water.height = Math.max(64, (H / s) | 0);
+            water.width = Math.ceil(W / s);
+            water.height = Math.ceil(H / s);
             water.data = new Float32Array(water.width * water.height * 4);
             water.temp = new Float32Array(water.data.length);
         }
 
         function addWaterPigment(x, y, radius, color, alpha) {
+            water.hasPigment = diffusing = true;
             const s = water.scale;
             const cx = (x / s) | 0;
             const cy = (y / s) | 0;
@@ -656,15 +698,22 @@
                 }
             }
 
-            // Absorption
+            // 顔料の各成分も水分と同じ比率で吸収させる。
+            let wet = false;
             for (let i = 0; i < dst.length; i += 4) {
                 const x = (i / 4) % w;
                 const y = (i / 4 / w) | 0;
                 const absorption = (1 - sampleTexture(paperTexture, paperScale, x * water.scale, y * water.scale)) * 0.02;
-                dst[i + 3] = Math.max(0, dst[i + 3] - absorption);
+                const density = dst[i + 3];
+                const left = Math.max(0, density - absorption);
+                const factor = density > 0 ? left / density : 0;
+                for (let c = 0; c < 3; c++) dst[i + c] *= factor;
+                dst[i + 3] = left;
+                if (left > 0) wet = true;
             }
 
             [water.data, water.temp] = [water.temp, water.data];
+            water.hasPigment = diffusing = wet;
         }
 
         function renderWater() {
@@ -678,13 +727,12 @@
                     const gy = (y / s) | 0;
                     const waterIdx = (gy * water.width + gx) * 4;
 
-                    const r = water.data[waterIdx];
-                    const g = water.data[waterIdx + 1];
-                    const b = water.data[waterIdx + 2];
-                    const a = clamp(water.data[waterIdx + 3], 0, 1);
-
-                    if (a <= 0) continue;
-
+                    const density = water.data[waterIdx + 3];
+                    if (density <= 0) continue;
+                    const r = water.data[waterIdx] / density;
+                    const g = water.data[waterIdx + 1] / density;
+                    const b = water.data[waterIdx + 2] / density;
+                    const a = Math.min(density, 1);
                     const pixelIdx = (y * W + x) * 4;
                     const da = data[pixelIdx + 3] / 255;
                     const oa = a + da * (1 - a);
@@ -708,9 +756,16 @@
             ctx.restore();
         }
 
+        function dryWater() {
+            water.data.fill(0);
+            water.temp.fill(0);
+            water.hasPigment = diffusing = false;
+            waterSteps = 0;
+        }
+
         function clearCanvas() {
             pctx.clearRect(0, 0, paint.width, paint.height);
-            water.data.fill(0);
+            dryWater();
             redraw();
         }
 
@@ -722,43 +777,35 @@
             pctx.fill();
         }
 
+        // putImageData は globalCompositeOperation を無視するため、
+        // 筆先の濃度を一度小さなマスクにし、drawImage で消去・合成する。
+        const tip = document.createElement('canvas');
+        const tipCtx = tip.getContext('2d');
+        let tipKey = '';
         function stampSoftCircle(x, y, radius, hardness, color, alpha) {
-            const r = Math.max(1, radius | 0);
-            const sx = (x - r) | 0;
-            const sy = (y - r) | 0;
-            const w = (r * 2 + 1) | 0;
-            const h = w;
-
-            const img = pctx.getImageData(sx, sy, w, h);
-            const data = img.data;
-            const k = lerp(4, 0.5, hardness);
-
-            for (let dy = -r; dy <= r; dy++) {
-                for (let dx = -r; dx <= r; dx++) {
-                    const dist = Math.hypot(dx, dy);
-                    if (dist > radius) continue;
-
-                    const t = clamp(1 - dist / radius, 0, 1);
-                    const falloff = Math.pow(t, k);
-                    const idx = ((dy + r) * w + (dx + r)) * 4;
-
-                    const sa = falloff * alpha;
-                    if (sa <= 0) continue;
-
-                    const dr = data[idx];
-                    const dg = data[idx + 1];
-                    const db = data[idx + 2];
-                    const da = data[idx + 3] / 255;
-
-                    const oa = sa + da * (1 - sa);
-                    data[idx] = Math.round((color.r * sa + dr * da * (1 - sa)) / (oa || 1));
-                    data[idx + 1] = Math.round((color.g * sa + dg * da * (1 - sa)) / (oa || 1));
-                    data[idx + 2] = Math.round((color.b * sa + db * da * (1 - sa)) / (oa || 1));
-                    data[idx + 3] = Math.round(oa * 255);
+            const r = Math.max(1, Math.ceil(radius));
+            const key = [radius, hardness, color.r, color.g, color.b].join('/');
+            if (key !== tipKey) {
+                tip.width = tip.height = r * 2 + 1;
+                const img = tipCtx.createImageData(tip.width, tip.height);
+                const k = lerp(4, 0.5, hardness);
+                for (let dy = -r; dy <= r; dy++) {
+                    for (let dx = -r; dx <= r; dx++) {
+                        const t = Math.max(0, 1 - Math.hypot(dx, dy) / radius);
+                        const i = ((dy + r) * tip.width + dx + r) * 4;
+                        img.data[i] = color.r;
+                        img.data[i + 1] = color.g;
+                        img.data[i + 2] = color.b;
+                        img.data[i + 3] = Math.round(255 * Math.pow(t, k));
+                    }
                 }
+                tipCtx.putImageData(img, 0, 0);
+                tipKey = key;
             }
-
-            pctx.putImageData(img, sx, sy);
+            pctx.save();
+            pctx.globalAlpha = clamp(alpha, 0, 1);
+            pctx.drawImage(tip, Math.round(x) - r, Math.round(y) - r);
+            pctx.restore();
         }
 
         // ===== Smoothing =====
@@ -802,7 +849,7 @@
             const spacing = (+ui.spacing.value / 100) * (baseSize * 0.5);
             const hardness = +ui.hard.value;
             const velCoeff = +ui.vel.value;
-            const dt = (b.t - lastTime) || 16;
+            const dt = Math.max(1, b.t - lastTime);
 
             // Calculate speed
             const speed = Math.hypot(b.x - a.x, b.y - a.y) / dt;
@@ -844,7 +891,7 @@
 
                 case 'pressure': {
                     pathStamp(smoothedA, smoothedB, step, (x, y) => {
-                        const size = baseSize * lerp(0.3, 1.2, pressure + velCoeff * lastSpeed);
+                        const size = baseSize * lerp(0.3, 1.2, clamp(pressure + velCoeff * lastSpeed, 0, 1));
                         const a = alpha * clamp(pressure * 1.1, 0.1, 1);
                         stampSoftCircle(x, y, Math.max(1, size / 2), hardness, fg, a);
                     });
@@ -899,11 +946,13 @@
                     const smudgeRadius = baseSize;
                     const smudgeStrength = +ui.smK.value;
                     const subStep = Math.max(1, baseSize * 0.2);
+                    const stride = 1 / Math.max(1, Math.floor(Math.hypot(smoothedB.x - smoothedA.x, smoothedB.y - smoothedA.y) / subStep));
 
                     pathStamp(smoothedA, smoothedB, subStep, (x, y, t) => {
                         // Sample from previous position
-                        const prevX = lerp(smoothedA.x, smoothedB.x, Math.max(0, t - 0.01));
-                        const prevY = lerp(smoothedA.y, smoothedB.y, Math.max(0, t - 0.01));
+                        if (t === 0) return;
+                        const prevX = lerp(smoothedA.x, smoothedB.x, Math.max(0, t - stride));
+                        const prevY = lerp(smoothedA.y, smoothedB.y, Math.max(0, t - stride));
 
                         smudgeBuffer.width = smudgeRadius * 2;
                         smudgeBuffer.height = smudgeRadius * 2;
@@ -939,7 +988,7 @@
                         const ny = dx / len;
 
                         for (let i = 0; i < bristleCount; i++) {
-                            const t = (i / (bristleCount - 1) - 0.5);
+                            const t = (bristleCount === 1 ? 0 : i / (bristleCount - 1) - 0.5);
                             const offset = t * baseSize * 0.6 + (Math.random() * 2 - 1) * bristleJitter * 0.5;
                             const px = x + nx * offset;
                             const py = y + ny * offset;
@@ -1047,14 +1096,17 @@
         function getPosition(e) {
             const rect = cv.getBoundingClientRect();
             return {
-                x: Math.round(e.clientX - rect.left),
-                y: Math.round(e.clientY - rect.top),
+                x: Math.round((e.clientX - rect.left) * W / rect.width),
+                y: Math.round((e.clientY - rect.top) * H / rect.height),
                 p: e.pressure ?? 0.5,
                 t: performance.now()
             };
         }
 
+        let pointerId = null;
         cv.addEventListener('pointerdown', e => {
+            if (isDrawing || e.button !== 0) return;
+            pointerId = e.pointerId;
             cv.setPointerCapture(e.pointerId);
             isDrawing = true;
             smoothState.x = smoothState.y = null;
@@ -1066,6 +1118,7 @@
             lastSpeed = 0;
 
             snapshot();
+            if (ui.mode.value !== 'water' && water.hasPigment) dryWater();
 
             if (ui.mode.value === 'water') {
                 addWaterPigment(lastPos.x, lastPos.y, +ui.size.value / 2, fg, +ui.alpha.value / 100);
@@ -1089,26 +1142,31 @@
 
             // Update cursor preview
             if (!isDrawing) {
-                const size = +ui.size.value;
+                const size = +ui.size.value * cv.clientWidth / W;
                 ui.cursor.style.width = size + 'px';
                 ui.cursor.style.height = size + 'px';
-                ui.cursor.style.left = (pos.x - size / 2) + 'px';
-                ui.cursor.style.top = (pos.y - size / 2) + 'px';
+                ui.cursor.style.left = (cv.offsetLeft + pos.x * cv.clientWidth / W - size / 2) + 'px';
+                ui.cursor.style.top = (cv.offsetTop + pos.y * cv.clientHeight / H - size / 2) + 'px';
                 ui.cursor.style.display = 'block';
             }
 
-            if (!isDrawing) return;
+            if (!isDrawing || pointerId !== e.pointerId) return;
 
             paintSegment(lastPos, pos, e);
             lastPos = pos;
             redraw();
         });
 
-        cv.addEventListener('pointerup', () => {
+        function finishStroke(e) {
+            if (pointerId !== e.pointerId) return;
             isDrawing = false;
+            pointerId = null;
             cv.classList.remove('drawing');
-            ui.cursor.style.display = 'block';
-        });
+            ui.cursor.style.display = 'none';
+        }
+        for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+            cv.addEventListener(event, finishStroke);
+        }
 
         cv.addEventListener('pointerleave', () => {
             ui.cursor.style.display = 'none';
@@ -1122,17 +1180,16 @@
             const now = performance.now();
             const dt = now - lastTickTime;
 
-            // Water diffusion
-            if (ui.mode.value === 'water') {
-                const stepsPerSecond = 30;
-                waterSteps += (dt / 1000) * stepsPerSecond;
-
-                while (waterSteps >= 1) {
-                    diffuseWater(+ui.diff.value);
-                    waterSteps -= 1;
-                }
-
-                if (waterSteps > 0) {
+            // 2次元の陽解法の安定条件を満たすように大きな拡散率を分割する。
+            if (diffusing && ui.mode.value === 'water') {
+                waterSteps += Math.min(dt, 100) * 0.03;
+                const rate = +ui.diff.value;
+                const steps = Math.max(1, Math.ceil(rate / 0.25));
+                if (waterSteps >= 1) {
+                    while (waterSteps >= 1) {
+                        for (let j = 0; j < steps; j++) diffuseWater(rate / steps);
+                        waterSteps -= 1;
+                    }
                     renderWater();
                     redraw();
                 }
@@ -1142,7 +1199,7 @@
             if (isDrawing && ui.mode.value === 'airbrush' && lastPos) {
                 const flow = +ui.flow.value;
                 const rate = 20 + flow * 140; // stamps per second
-                airbrushAccumulator += rate * (dt / 1000);
+                airbrushAccumulator += rate * (Math.min(dt, 100) / 1000);
 
                 while (airbrushAccumulator >= 1) {
                     const size = +ui.size.value;
@@ -1202,6 +1259,7 @@
         });
 
         ui.mode.addEventListener('change', () => {
+            diffusing = false;
             updateCode();
             const modeNames = {
                 'bitmap': 'ハード円',
@@ -1224,362 +1282,49 @@
 
         ui.copy.addEventListener('click', () => {
             navigator.clipboard?.writeText(ui.code.textContent).then(() => {
-                ui.copy.textContent = 'Copied!';
-                setTimeout(() => ui.copy.textContent = 'Copy Code', 1500);
+                ui.copy.textContent = 'コピーしました';
+                setTimeout(() => ui.copy.textContent = 'コピー', 1500);
             });
         });
 
         ui.toggle.addEventListener('click', () => {
-            $('#codeWrap').classList.toggle('hidden');
+            ui.code.classList.toggle('hidden');
         });
 
         // ===== Code Display =====
-        const CODE = {
-            'bitmap': `// Hard Circle Stamp (Bitmap-like)
-function stampHardCircle(x, y, radius, color, alpha) {
-  ctx.fillStyle = \`rgba(\${color.r},\${color.g},\${color.b},\${alpha})\`;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-// Simple path interpolation
-pathStamp(start, end, spacing, (x, y) => {
-  stampHardCircle(x, y, brushSize/2, color, opacity);
-});`,
-
-            'soft': `// Soft Edge Brush (Distance-based Falloff)
-function stampSoftCircle(x, y, radius, hardness, color, alpha) {
-  // Sample pixels in bounding box
-  const imageData = ctx.getImageData(x-r, y-r, r*2, r*2);
-  
-  for (let dy = -r; dy <= r; dy++) {
-    for (let dx = -r; dx <= r; dx++) {
-      const distance = Math.hypot(dx, dy);
-      if (distance > radius) continue;
-      
-      // Falloff calculation: t = (1 - dist/radius)^k
-      const t = 1 - distance / radius;
-      const falloff = Math.pow(t, lerp(4, 0.5, hardness));
-      
-      // Alpha blending (source-over)
-      const srcAlpha = falloff * alpha;
-      blend(pixel, color, srcAlpha);
-    }
-  }
-}`,
-
-            'pressure': `// Pressure & Velocity Responsive
-function paintWithDynamics(x, y, pressure, velocity) {
-  // Size modulation
-  const size = baseSize * lerp(0.3, 1.2, pressure + velocityCoeff * velocity);
-  
-  // Opacity modulation
-  const opacity = baseOpacity * clamp(pressure * 1.1, 0.1, 1);
-  
-  // Fallback: estimate pressure from velocity if not available
-  if (!pressure) {
-    pressure = clamp(1 / (1 + 5 * velocity), 0.1, 1);
-  }
-  
-  stampSoftCircle(x, y, size/2, hardness, color, opacity);
-}`,
-
-            'texture': `// Texture Multiplication
-function samplePaperTexture(x, y) {
-  // Tiled noise texture sampling
-  const tx = (x % textureSize) / scale;
-  const ty = (y % textureSize) / scale;
-  return textureData[ty * textureSize + tx] / 255; // 0..1
-}
-
-function stampWithTexture(x, y, radius, color, baseAlpha) {
-  const textureValue = samplePaperTexture(x, y);
-  const modulatedAlpha = baseAlpha * textureValue;
-  stampSoftCircle(x, y, radius, 0.6, color, modulatedAlpha);
-}`,
-
-            'particles': `// Particle Scattering
-function scatterParticles(x, y, count, jitterRadius, particleSize, color, alpha) {
-  for (let i = 0; i < count; i++) {
-    // Random polar coordinates
-    const angle = Math.random() * Math.PI * 2;
-    const distance = Math.random() * jitterRadius;
-    
-    const px = x + Math.cos(angle) * distance;
-    const py = y + Math.sin(angle) * distance;
-    
-    // Vary size and opacity per particle
-    const size = particleSize * (0.5 + Math.random() * 0.5);
-    const opacity = alpha * (0.7 + Math.random() * 0.3);
-    
-    stampSoftCircle(px, py, size, 0.3, color, opacity);
-  }
-}`,
-
-            'water': `// Watercolor Diffusion (Low-res Grid)
-// Step 1: Add pigment to water grid
-function addPigment(x, y, radius, color, alpha) {
-  const gridX = Math.floor(x / gridScale);
-  const gridY = Math.floor(y / gridScale);
-  const gridRadius = radius / gridScale;
-  
-  for (let dy = -gridRadius; dy <= gridRadius; dy++) {
-    for (let dx = -gridRadius; dx <= gridRadius; dx++) {
-      const dist = Math.hypot(dx, dy);
-      if (dist > gridRadius) continue;
-      
-      const weight = 1 - dist / gridRadius;
-      waterGrid[gridY + dy][gridX + dx].r += color.r * alpha * weight;
-      waterGrid[gridY + dy][gridX + dx].g += color.g * alpha * weight;
-      waterGrid[gridY + dy][gridX + dx].b += color.b * alpha * weight;
-      waterGrid[gridY + dy][gridX + dx].a += alpha * weight;
-    }
-  }
-}
-
-// Step 2: Diffuse using Laplacian
-function diffuseWater(rate) {
-  for (let y = 1; y < gridHeight - 1; y++) {
-    for (let x = 1; x < gridWidth - 1; x++) {
-      const laplacian = (
-        grid[y-1][x] + grid[y+1][x] + 
-        grid[y][x-1] + grid[y][x+1] - 
-        4 * grid[y][x]
-      );
-      gridTemp[y][x] = grid[y][x] + rate * laplacian;
-    }
-  }
-  
-  // Paper absorption
-  for (let y = 0; y < gridHeight; y++) {
-    for (let x = 0; x < gridWidth; x++) {
-      const absorption = (1 - samplePaper(x, y)) * 0.02;
-      gridTemp[y][x].a = Math.max(0, gridTemp[y][x].a - absorption);
-    }
-  }
-  
-  swap(grid, gridTemp);
-}
-
-// Step 3: Upsample to canvas
-function renderWater() {
-  for (let y = 0; y < canvasHeight; y++) {
-    for (let x = 0; x < canvasWidth; x++) {
-      const gridX = x / gridScale;
-      const gridY = y / gridScale;
-      
-      // Bilinear interpolation from grid
-      const color = bilinearSample(waterGrid, gridX, gridY);
-      
-      // Alpha blend with canvas
-      blendPixel(x, y, color);
-    }
-  }
-}`,
-
-            'airbrush': `// Airbrush (Time-based Flow)
-let accumulator = 0;
-
-function airbrushTick(dt, position) {
-  const flow = 0.5; // 0..1
-  const rate = 20 + flow * 140; // stamps per second
-  
-  accumulator += rate * dt;
-  
-  while (accumulator >= 1) {
-    // Spray even when stationary
-    stampSoftCircle(
-      position.x,
-      position.y,
-      brushSize * 0.5,
-      hardness,
-      color,
-      opacity * (0.05 + flow * 0.15)
-    );
-    accumulator -= 1;
-  }
-}
-
-// Continuous spray on both move and idle`,
-
-            'eraser': `// Eraser Mode
-function erase(x, y, radius, hardness, strength) {
-  // Save current composite operation
-  const prevOp = ctx.globalCompositeOperation;
-  
-  // Set to destination-out for erasing
-  ctx.globalCompositeOperation = 'destination-out';
-  
-  // Use same stamp as drawing brushes
-  stampSoftCircle(x, y, radius, hardness, {r:0,g:0,b:0}, strength);
-  
-  // Restore composite operation
-  ctx.globalCompositeOperation = prevOp;
-}`,
-
-            'smudge': `// Smudge Tool (Advection)
-function smudgeStep(prevPos, currentPos, radius, strength) {
-  // Sample from previous position
-  const sample = ctx.getImageData(
-    prevPos.x - radius,
-    prevPos.y - radius,
-    radius * 2,
-    radius * 2
-  );
-  
-  // Apply at current position with reduced opacity
-  ctx.save();
-  ctx.globalAlpha = strength; // 0..1
-  ctx.putImageData(sample, currentPos.x - radius, currentPos.y - radius);
-  ctx.restore();
-}
-
-// Path interpolation with small steps
-pathStamp(start, end, radius * 0.2, (x, y, t) => {
-  const prevX = lerp(start.x, end.x, Math.max(0, t - 0.01));
-  const prevY = lerp(start.y, end.y, Math.max(0, t - 0.01));
-  smudgeStep({x: prevX, y: prevY}, {x, y}, smudgeRadius, smudgeStrength);
-});`,
-
-            'bristle': `// Bristle Brush (Multiple Fibers)
-function bristleStroke(start, end, bristleCount, baseSize) {
-  // Calculate perpendicular to stroke direction
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const nx = -dy / length; // Normal x
-  const ny = dx / length;  // Normal y
-  
-  pathStamp(start, end, spacing, (x, y) => {
-    for (let i = 0; i < bristleCount; i++) {
-      // Distribute bristles across brush width
-      const t = (i / (bristleCount - 1)) - 0.5; // -0.5 to 0.5
-      const offset = t * baseSize * 0.6;
-      
-      // Add jitter
-      const jitter = (Math.random() - 0.5) * baseSize * 0.1;
-      
-      const bristleX = x + nx * (offset + jitter);
-      const bristleY = y + ny * (offset + jitter);
-      
-      // Vary bristle properties
-      const bristleSize = baseSize * 0.1 * (0.7 + Math.random() * 0.3);
-      const bristleOpacity = opacity * (0.8 + Math.random() * 0.2);
-      
-      stampSoftCircle(bristleX, bristleY, bristleSize, 0.8, color, bristleOpacity);
-    }
-  });
-}`,
-
-            'dual': `// Dual Brush (Texture Combination)
-function dualBrushStamp(x, y, primarySize, secondarySize) {
-  // Primary brush
-  stampSoftCircle(x, y, primarySize, hardness, color, opacity);
-  
-  // Secondary brush with multiply blend
-  ctx.save();
-  ctx.globalCompositeOperation = 'multiply';
-  
-  // Add jitter to secondary
-  const jitter = primarySize * 0.3;
-  const angle = Math.random() * Math.PI * 2;
-  const offsetX = Math.cos(angle) * Math.random() * jitter;
-  const offsetY = Math.sin(angle) * Math.random() * jitter;
-  
-  stampSoftCircle(
-    x + offsetX,
-    y + offsetY,
-    secondarySize,
-    hardness + 0.2,
-    color,
-    opacity * 0.7
-  );
-  
-  ctx.restore();
-}`,
-
-            'paperh': `// Paper Height Map (Absorption)
-function sampleHeightMap(x, y) {
-  // Sample from grayscale height texture
-  return heightTexture[y * textureWidth + x] / 255; // 0..1
-}
-
-function paintWithHeightAbsorption(x, y, radius, color, baseAlpha) {
-  const height = sampleHeightMap(x, y);
-  const absorptionFactor = 0.4;
-  
-  // Higher areas absorb less paint
-  const modulatedAlpha = baseAlpha * clamp(1 - absorptionFactor * height, 0, 1);
-  
-  stampSoftCircle(x, y, radius, hardness, color, modulatedAlpha);
-}`,
-
-            'dash': `// Dash/Hatch Pattern
-let dashPhase = 0;
-
-function dashStroke(start, end, period, duty, hatchAngle) {
-  pathStamp(start, end, spacing, (x, y) => {
-    // Update phase based on distance traveled
-    dashPhase = (dashPhase + spacing) % period;
-    
-    // Only draw during "on" phase
-    if (dashPhase < period * duty) {
-      // Draw hatch line segment
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(hatchAngle * Math.PI / 180
-     ctx.fillStyle = \`rgba(\${color.r},\${color.g},\${color.b},\${alpha})\`;
-     ctx.fillRect(-brushSize/2, -2, brushSize, 4);
-     
-     ctx.restore();
-   }
- });
-}`,
-
-            'pixel': `// Pixel-Perfect 1px Line (Bresenham)
-function bresenhamLine(x0, y0, x1, y1, color, alpha) {
- // Convert to integer coordinates
- x0 = Math.floor(x0);
- y0 = Math.floor(y0);
- x1 = Math.floor(x1);
- y1 = Math.floor(y1);
- 
- const dx = Math.abs(x1 - x0);
- const dy = Math.abs(y1 - y0);
- const sx = x0 < x1 ? 1 : -1;
- const sy = y0 < y1 ? 1 : -1;
- let err = dx - dy;
- 
- while (true) {
-   // Set pixel at integer coordinates
-   ctx.fillStyle = \`rgba(\${color.r},\${color.g},\${color.b},\${alpha})\`;
-   ctx.fillRect(x0, y0, 1, 1);
-   
-   if (x0 === x1 && y0 === y1) break;
-   
-   const e2 = 2 * err;
-   if (e2 > -dy) {
-     err -= dy;
-     x0 += sx;
-   }
-   if (e2 < dx) {
-     err += dx;
-     y0 += sy;
-   }
- }
-}`
+        const helpers = {
+            bitmap: [stampHardCircle],
+            soft: [stampSoftCircle],
+            pressure: [stampSoftCircle],
+            texture: [sampleTexture, stampSoftCircle],
+            particles: [stampSoftCircle],
+            water: [addWaterPigment, diffuseWater, renderWater, capture, restore],
+            airbrush: [tick, stampSoftCircle],
+            eraser: [stampSoftCircle],
+            smudge: [],
+            bristle: [stampSoftCircle],
+            dual: [stampSoftCircle],
+            paperh: [sampleTexture, stampSoftCircle],
+            dash: [],
+            pixel: []
         };
 
         function updateCode() {
-            ui.code.textContent = CODE[ui.mode.value] || '// No implementation details available';
+            const title = ui.mode.selectedOptions[0].textContent;
+            // 選択した分岐と共通処理を同じ実装から抜き出す。
+            const source = paintSegment.toString();
+            const start = source.indexOf("case '" + ui.mode.value + "':");
+            const end = source.indexOf("case '", start + 6);
+            const snippet = source.slice(start, end < 0 ? source.lastIndexOf('\n            }') : end).trimEnd();
+            const functions = [...helpers[ui.mode.value], pathStamp, paintSegment];
+            ui.code.textContent = '// ' + title + '\n/* 選択中の分岐\n' + snippet + '\n*/\n\n' + functions.join('\n\n');
         }
 
         // ===== Initialization =====
         function init() {
             buildTextures();
-            initWater();
             resize();
+            initWater();
             updateCode();
             updateValueDisplays();
             redraw();
@@ -1587,6 +1332,35 @@ function bresenhamLine(x0, y0, x1, y1, color, alpha) {
 
         // Start the application
         init();
+        // キャンバスの内部寸法は固定し、ウィンドウの変更後も同じ画素と履歴を使う。
+        function fitCanvas() {
+            const box = cv.parentNode;
+            const ratio = Math.min(box.clientWidth / W, box.clientHeight / H);
+            for (const canvas of box.querySelectorAll('canvas')) {
+                canvas.style.width = W * ratio + 'px';
+                canvas.style.height = H * ratio + 'px';
+            }
+        }
+        const settings = document.getElementById('settings');
+        const panel = document.getElementById('left');
+        const settingsLabel = settings.textContent;
+        settings.addEventListener('click', () => {
+            const open = panel.classList.toggle('expanded');
+            settings.setAttribute('aria-expanded', String(open));
+            settings.textContent = open ? '− 設定を閉じる' : settingsLabel;
+            panel.scrollTop = 0;
+        });
+        fitCanvas();
+        new ResizeObserver(fitCanvas).observe(cv.parentNode);
+        document.addEventListener('keydown', e => {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.matches('input,textarea')) return;
+            const key = e.key.toLowerCase();
+            if (key !== 'z' && key !== 'y') return;
+            e.preventDefault();
+            if (isDrawing) return;
+            if (key === 'y' || e.shiftKey) ui.redo.click();
+            else ui.undo.click();
+        });
     </script>
 </body>
 

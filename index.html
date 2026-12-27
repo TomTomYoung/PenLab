@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PenLab｜描画アルゴリズム実験室</title>
+  <meta name="description" content="ペン22方式、ブラシ14方式、Undo・Redo 30方式をキャンバスで試せる描画アルゴリズム実験室。">
+  <style>
+    *{box-sizing:border-box}
+    :root{font-family:system-ui,"Noto Sans JP",sans-serif;color:#162948;background:#f6f8fc}
+    body{margin:0;min-height:100vh}
+    main,header,footer{width:min(1120px,91%);margin:auto}
+    header,footer,nav,.brand,.open{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    header{height:80px;border-bottom:1px solid #d8e0ee}
+    a{color:inherit;text-decoration:none}
+    nav,footer{font-size:14px;font-weight:600;color:#475977}
+    nav a:hover,footer a:hover{color:#184ccb;text-decoration:underline}
+    a:focus-visible{outline:3px solid #2a61f8;outline-offset:4px}
+    .brand{font-size:25px;letter-spacing:-1.4px;gap:9px}
+    .brand svg{width:34px;height:34px}
+    h1{font-size:clamp(28px,4vw,46px);letter-spacing:-.035em;line-height:1.35;margin:clamp(28px,6vh,66px) 0 12px}
+    p{margin:0;color:#475977;line-height:1.8}
+    .labs{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:32px 0}
+    .lab{--ink:#214fc4;--tint:#e3ecff;display:flex;flex-direction:column;background:#fff;border-radius:18px;border:1px solid #d9e1ec;overflow:hidden;box-shadow:0 4px 10px #18396a06;transition:transform .15s,border-color .15s}
+    .lab:hover{border-color:var(--ink);transform:translateY(-3px)}
+    .brush{--ink:#9b3b21;--tint:#ffebe0}
+    .history{--ink:#006f63;--tint:#d9f3ed}
+    figure{margin:0;background:var(--tint);background-image:radial-gradient(#16294826 .9px,transparent 1px);background-size:16px 16px}
+    figure svg{width:100%;display:block}
+    .copy{padding:22px 24px 16px}
+    h2{margin:0 0 10px;font-size:23px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+    small{color:var(--ink);font-size:13px;letter-spacing:.04em}
+    .copy p{font-size:15px}
+    .open{margin:auto 24px 0;color:var(--ink);font-weight:700;font-size:15px;border-top:1px solid #e7ebf2;padding:16px 0 19px}
+    .open svg{width:23px;stroke:currentColor;stroke-width:1.8;fill:none}
+    footer{border-top:1px solid #d8e0ee;padding:22px 0 34px;flex-wrap:wrap}
+    footer a:first-child{color:#2348ac}
+    @media(max-width:900px){.labs{gap:12px}.copy{padding:16px}.open{margin-inline:16px}h2{font-size:19px}}
+    @media(max-width:740px){
+      header{height:62px}nav{font-size:13px;gap:10px}.brand{font-size:22px}
+      h1{font-size:clamp(21px,6.2vw,30px)}p,.copy p,footer{font-size:14px}
+      .labs{grid-template-columns:1fr;margin:20px 0}
+      .lab{display:grid;grid-template-columns:30% 1fr;grid-template-rows:1fr auto;border-radius:14px}
+      figure{grid-row:1/3;display:flex;align-items:center;overflow:hidden}
+      figure svg{width:125%;flex:none;margin-left:-12.5%}
+      .copy{padding:14px 14px 8px}h2{margin-bottom:6px;font-size:18px}
+      .copy p{line-height:1.65}.open{font-size:13px;padding:9px 0 12px;margin:0 14px}
+    }
+    @media(prefers-reduced-motion:reduce){.lab{transition:none}.lab:hover{transform:none}}
+  </style>
+</head>
+<body>
+  <header>
+    <strong class="brand">
+      <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#214fc4"/><path d="M9 31 13 15 24 10 30 16 25 27Z" fill="#fff"/><path d="m9 31 10-10M22 9l9 9" stroke="#214fc4" stroke-width="2.4"/><circle cx="19" cy="21" r="3" fill="#214fc4"/></svg>
+      PenLab
+    </strong>
+    <nav><a href="https://tomtomyoung.github.io/dictionary/#penlab">アルゴリズム辞典</a><a href="https://github.com/TomTomYoung/PenLab">GitHub</a></nav>
+  </header>
+  <main>
+    <h1>描画アルゴリズム実験室</h1>
+    <p>実験を選び、キャンバスに線を描いてみてください。方式を切り替えて、線の形や色の重なり、履歴の戻り方を比べられます。</p>
+    <div class="labs">
+      <a class="lab" href="pen.html">
+        <figure>
+          <svg viewBox="0 0 350 180" fill="none" aria-hidden="true">
+            <path d="M54 132 111 11 M238 165 296 48" stroke="#7193df" stroke-width="2" stroke-dasharray="5 5"/>
+            <path d="M54 132 C111 11 135 85 173 100 S247 150 296 48" stroke="#2458d8" stroke-width="10" stroke-linecap="round"/>
+            <g fill="#fff" stroke="#1f48b7" stroke-width="3"><circle cx="54" cy="132" r="7"/><circle cx="296" cy="48" r="7"/><path d="M166 93h14v14h-14z"/></g>
+            <g fill="#7193df"><circle cx="111" cy="11" r="4"/><circle cx="238" cy="165" r="4"/></g>
+          </svg>
+        </figure>
+        <div class="copy"><h2>ペン描画 <small>22方式</small></h2><p>斜線のギザギザ、手ぶれ補正、曲線のつなぎ方を比べます。</p></div>
+        <span class="open">ペンを試す <svg viewBox="0 0 24 18" aria-hidden="true"><path d="M1 9h21m-8-7 8 7-8 7"/></svg></span>
+      </a>
+      <a class="lab brush" href="brush.html">
+        <figure>
+          <svg viewBox="0 0 350 180" aria-hidden="true">
+            <defs><radialGradient id="paint"><stop stop-color="#d5310c"/><stop offset=".58" stop-color="#ed5427" stop-opacity=".78"/><stop offset="1" stop-color="#f35c21" stop-opacity="0"/></radialGradient></defs>
+            <g fill="url(#paint)"><circle cx="82" cy="119" r="38"/><circle cx="105" cy="99" r="41"/><circle cx="129" cy="88" r="44"/><circle cx="154" cy="90" r="47"/><circle cx="178" cy="100" r="47"/><circle cx="203" cy="99" r="47"/><circle cx="227" cy="87" r="43"/><circle cx="248" cy="65" r="37"/><circle cx="265" cy="46" r="24"/></g>
+            <g fill="#e64f23"><circle cx="90" cy="56" r="4"/><circle cx="63" cy="72" r="8"/><circle cx="275" cy="102" r="5"/><circle cx="256" cy="122" r="9"/><circle cx="80" cy="33" r="2"/><circle cx="290" cy="89" r="3"/></g>
+          </svg>
+        </figure>
+        <div class="copy"><h2>ブラシ描画 <small>14方式</small></h2><p>筆先の硬さや間隔を調整し、水彩のにじみや刷毛のかすれを試します。</p></div>
+        <span class="open">ブラシを試す <svg viewBox="0 0 24 18" aria-hidden="true"><path d="M1 9h21m-8-7 8 7-8 7"/></svg></span>
+      </a>
+      <a class="lab history" href="undo_redo.html">
+        <figure>
+          <svg viewBox="0 0 350 180" fill="none" stroke="#057e72" stroke-width="5" aria-hidden="true">
+            <path d="M51 88H300" stroke="#7bbeb3"/><path d="M51 88H138C192 88 173 139 218 139H299"/>
+            <path d="M230 62C218 19 163 18 145 54M139 31l5 25 25-7" stroke-linecap="round" stroke-linejoin="round"/>
+            <g fill="#fff"><circle cx="51" cy="88" r="11"/><circle cx="138" cy="88" r="11"/><circle cx="218" cy="139" r="11"/><g stroke="#7bbeb3"><circle cx="218" cy="88" r="11"/><circle cx="299" cy="88" r="11"/></g></g>
+            <circle cx="299" cy="139" r="12" fill="#057e72"/>
+          </svg>
+        </figure>
+        <div class="copy"><h2>Undo・Redo <small>30方式</small></h2><p>線を何本か描いてから、操作を一つずつ戻したり、履歴を分岐させたりします。</p></div>
+        <span class="open">履歴を試す <svg viewBox="0 0 24 18" aria-hidden="true"><path d="M1 9h21m-8-7 8 7-8 7"/></svg></span>
+      </a>
+    </div>
+  </main>
+  <footer><a href="https://tomtomyoung.github.io/dictionary/#penlab">数式と計算例を読む　全9章・66項目 ↗</a><a href="https://tomtomyoung.github.io/">アルちゃんページへ</a></footer>
+</body>
+</html>

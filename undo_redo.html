@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Undo/Redo Algorithm Lab - Complete Edition</title>
+    <title>Undo・Redo｜PenLab</title>
     <style>
         :root {
             --panel: 380px;
@@ -299,11 +299,58 @@
             background: #f8fafc;
             border-radius: 4px;
         }
+        /* 作業中のキャンバスを作り直さず、表示領域だけを調整する。 */
+        :root { --codeH: clamp(135px, 24vh, 280px); }
+        body { grid-template-columns: minmax(300px, min(34vw, 370px)) minmax(0,1fr); grid-template-rows: minmax(0,1fr); background:#f4f6fb; }
+        #left, #right, fieldset, label, #codeWrap, #codeHead { min-width:0; }
+        #left { min-height:0; overflow:auto; }
+        #left fieldset { flex:none; margin-inline:0; background:#fff; }
+        #left label:has(select#algo), #left label:has(select#mode) {display:block; font-size:13px;}
+        #algo, #mode { display:block; width:100%; margin-top:5px; font-size:14px; padding:7px 5px; color:#173b80; border:1px solid #b2c5eb; border-radius:6px; background:white; }
+        #left .status, #hint { font-size:12px; line-height:1.6; color:#526176; }
+        #right { grid-template-rows:auto minmax(300px,1fr) auto; }
+        #toolbar { padding:8px 10px; gap:8px; background:#fff; color:#334155; font-size:13px; border-radius:9px; display:flex; flex-wrap:wrap; }
+        #toolbar button, #codeHead button {font-size:13px; height:34px; padding:0 10px; white-space:nowrap;}
+        #toolbar #undo, #toolbar #redo {background:#224ec6; color:white; border:1px solid #2146af;}
+        #toolbar button:hover, #codeHead button:hover {filter:brightness(.94)}
+        #toolbar #clear {background:#fff; color:#ac3147; border:1px solid #edc2c6;}
+        #toolbar #save, #toolbar #savePng {background:#e9f5f1; color:#16634d; border:1px solid #bbded2;}
+        #toolbar .actions { display:flex; gap:6px; flex-wrap:wrap; }
+        #wrap, #canvasWrap { min-width:0; min-height:0; background-color:#e9edf5; background-image:radial-gradient(#c6cfe1 .8px,transparent .8px); background-size:12px 12px; }
+        #cv, #preview { position:absolute; inset:0; margin:auto; touch-action:none; }
+        #codeHead {gap:6px;flex-wrap:wrap;padding:7px 10px;background:#fff;}
+        #codeHead strong {font-size:13px;color:#334155}
+        .labnav { display:flex; margin-bottom:8px; gap:3px; align-items:center; flex-wrap:wrap; }
+        .labnav a { padding:7px; text-decoration:none; color:#415274; border-radius:6px; font-size:13px; font-weight:650; }
+        .labnav a:first-child {font-size:17px; color:#162e58; letter-spacing:-.04em;margin-right:auto;}
+        .labnav a:hover, .labnav [aria-current] {background:#dbe6ff;color:#173fa8;}
+        button:disabled {opacity:.42; cursor:default}
+        #settings {display:none}
+        @media(max-width:820px) {
+            #settings {display:block; background:#e7edfa; color:#193877; border:1px solid #cbdaf3; border-radius:6px; padding:7px 12px; margin:0 0 8px; font-size:14px; width:100%}
+            #left:not(.expanded) fieldset:not(:first-of-type) {display:none}
+            #left.expanded {max-height:59svh; overflow:auto}
+            #left .labnav {margin:0}
+            #left {gap:6px}
+            #left fieldset {margin-bottom:0}
+            body { display:block; padding:8px; height:auto; }
+            #left { max-height:none; padding:0 4px 3px; margin-bottom:8px; }
+            #right { grid-template-rows:auto clamp(260px,46svh,520px) auto; gap:8px; }
+            #left input[type=range] {width:min(36vw,140px)}
+            #toolbar {gap:6px; padding:7px;}
+            #toolbar button {padding:0 8px}
+            #toolbar .actions {width:100%}
+            #toolbar .actions button {flex:1}
+            #codeHead .row {gap:4px}
+            #codeHead button {padding:0 7px}
+            .labnav a {padding:5px;}
+        }
     </style>
 </head>
 
 <body>
     <div id="left">
+        <nav class="labnav" aria-label="実験の切り替え"><a href="./index.html">PenLab</a><a href="pen.html">ペン</a><a href="brush.html">ブラシ</a><a href="undo_redo.html" aria-current="page">履歴</a></nav>
         <fieldset>
             <legend>🎯 アルゴリズム選択</legend>
             <label>
@@ -369,7 +416,7 @@
                 </select>
             </label>
             <div class="status">
-                キャンバスでドラッグして描画。選択したアルゴリズムでUndo/Redoの挙動が変わります。
+                Shift＋ドラッグで直線。Ctrl＋Z で戻り、Ctrl＋Y でやり直せます。方式を切り替えると実験をリセットします。27・28番は端末内の記録を読み込みます。
             </div>
         </fieldset>
 
@@ -398,15 +445,7 @@
         </fieldset>
 
         <fieldset>
-            <legend>🎮 操作</legend>
-            <div class="row">
-                <button id="undo" class="primary">↶ Undo</button>
-                <button id="redo" class="primary">↷ Redo</button>
-            </div>
-            <div class="row">
-                <button id="clear" class="danger">🗑️ 全消去</button>
-                <button id="save" class="success">💾 PNG保存</button>
-            </div>
+            <legend>履歴の状態</legend>
             <div class="row hidden" id="macroControls">
                 <button id="macroStart">⏺️ 記録開始</button>
                 <button id="macroStop">⏹️ 記録停止</button>
@@ -421,12 +460,16 @@
         </fieldset>
     </div>
 
+    <button type="button" id="settings" aria-controls="left" aria-expanded="false">＋ 描画ツール・履歴の設定</button>
     <div id="right">
         <div id="toolbar">
+            <div class="actions">
+                <button id="undo" title="元に戻す (Ctrl+Z)">↶ Undo</button>
+                <button id="redo" title="やり直す (Ctrl+Y)">↷ Redo</button>
+                <button id="clear">全消去</button>
+                <button id="save">PNG保存</button>
+            </div>
             <span id="modeInfo">準備完了</span>
-            <span style="margin-left: auto; font-size: 12px; color: #64748b;">
-                Ctrl+Z: Undo | Ctrl+Y: Redo | Shift+ドラッグ: 直線
-            </span>
         </div>
 
         <div id="wrap">
@@ -503,38 +546,33 @@
         let size = +ui.size.value;
         let eraserSize = +ui.eraserSize.value;
         let currentTool = 'brush';
-        let down = false;
         let curPoints = null;
-        let shiftKey = false;
         let backend = null;
 
-        // ===== リサイズ処理 =====
+        // プレビューを別の面に描き、確定直前まで履歴の参照元を変えない。
+        const preview = document.createElement('canvas');
+        preview.id = 'preview';
+        preview.style.pointerEvents = 'none';
+        preview.style.background = 'transparent';
+        cv.after(preview);
+        const live = preview.getContext('2d');
         function resize() {
-            const r = $('#wrap').getBoundingClientRect();
-            W = Math.max(520, r.width | 0);
-            H = Math.max(400, r.height | 0);
-            const s = dpr();
-            cv.width = (W * s) | 0;
-            cv.height = (H * s) | 0;
-            ctx.setTransform(s, 0, 0, s, 0, 0);
-
-            // リサイズ時の安全処理
-            if (backend) {
-                if (backend instanceof HistoryReplay || backend instanceof HistoryAdaptiveCP) {
-                    backend.checkpoints = [];
-                    backend.rebuild?.();
-                } else if (backend instanceof HistorySnapshot) {
-                    // スナップショットの無効化
-                    backend.undoStack.forEach(item => {
-                        item.before = null;
-                        item.after = null;
-                    });
-                }
-                redraw();
+            W = cv.parentNode.clientWidth;
+            H = cv.parentNode.clientHeight;
+            const scale = dpr();
+            preview.width = cv.width = Math.round(W * scale);
+            preview.height = cv.height = Math.round(H * scale);
+            for (const surface of [ctx, live]) {
+                surface.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
             }
         }
 
-        window.addEventListener('resize', resize);
+        // getImageData / putImageData の座標は現在の変換行列によらず実画素。
+        function deviceRect({x,y,w,h}) {
+            const sx = cv.width / W, sy = cv.height / H;
+            const x0 = Math.floor(x * sx), y0 = Math.floor(y * sy);
+            return {x: x0, y: y0, w: Math.ceil((x+w)*sx)-x0, h: Math.ceil((y+h)*sy)-y0};
+        }
 
         // ===== 描画プリミティブ =====
         function clearCanvas(bgColor) {
@@ -544,25 +582,16 @@
             ctx.restore();
         }
 
-        function stamp(x, y, size, col) {
-            ctx.save();
-            ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
-            ctx.beginPath();
-            ctx.arc(x, y, size / 2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
+        function stamp(x, y, size, col, surface = ctx) {
+            surface.save();
+            surface.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+            surface.beginPath();
+            surface.arc(x, y, size / 2, 0, Math.PI * 2);
+            surface.fill();
+            surface.restore();
         }
 
-        function eraseStamp(x, y, size) {
-            ctx.save();
-            ctx.globalCompositeOperation = 'destination-out';
-            ctx.beginPath();
-            ctx.arc(x, y, size / 2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-        }
-
-        function strokeDraw(points, size, col) {
+        function strokeDraw(points, size, col, surface = ctx) {
             for (let i = 1; i < points.length; i++) {
                 const a = points[i - 1], b = points[i];
                 const d = Math.hypot(b.x - a.x, b.y - a.y);
@@ -570,22 +599,13 @@
                 const n = Math.max(1, Math.floor(d / step));
                 for (let k = 0; k <= n; k++) {
                     const t = k / n;
-                    stamp(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, size, col);
+                    stamp(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, size, col, surface);
                 }
             }
         }
 
         function eraseStroke(points, size) {
-            for (let i = 1; i < points.length; i++) {
-                const a = points[i - 1], b = points[i];
-                const d = Math.hypot(b.x - a.x, b.y - a.y);
-                const step = Math.max(1, size * 0.3);
-                const n = Math.max(1, Math.floor(d / step));
-                for (let k = 0; k <= n; k++) {
-                    const t = k / n;
-                    eraseStamp(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, size);
-                }
-            }
+            strokeDraw(points, size, bg);
         }
 
         function drawText(x, y, text, color) {
@@ -627,62 +647,34 @@
         function OpText(x, y, text, color) {
             return { kind: 'text', id: opId++, x, y, text, color: { ...color } };
         }
-        function OpMove(ops, dx, dy) {
-            return { kind: 'move', id: opId++, ops, dx, dy };
-        }
         function OpRectUndo(rect, img) {
             return { kind: 'rectUndo', id: opId++, rect, img };
         }
 
-        // ===== 共通再構成（最適化版） =====
+        // 背景・全消去は取り消せる操作。グループの途中で画面を初期化しない。
+        let baseBg = { ...bg };
+        function syncBackground(color) {
+            bg = { ...color };
+            ui.bg.value = '#' + [bg.r, bg.g, bg.b].map(v => v.toString(16).padStart(2, '0')).join('');
+        }
+
+        function drawOp(o) {
+            switch (o.kind) {
+                case 'stroke': strokeDraw(o.points, o.size, o.color); break;
+                case 'erase': eraseStroke(o.points, o.size); break;
+                case 'text': drawText(o.x, o.y, o.text, o.color); break;
+                case 'rectUndo': ctx.putImageData(o.img, o.rect.x, o.rect.y); break;
+                case 'clear': clearCanvas(bg); break;
+                case 'group': o.ops.forEach(drawOp); break;
+            }
+        }
+
         function repaintFromSequence(seq) {
-            // 最終BGを決定
-            let curBg = bg;
-            for (const o of seq) {
-                if (o.kind === 'bg') curBg = { ...o.newBg };
-            }
-
-            // キャンバスクリア
-            clearCanvas(curBg);
-
-            // 操作を順次適用
-            for (const o of seq) {
-                switch (o.kind) {
-                    case 'stroke':
-                        strokeDraw(o.points, o.size, o.color);
-                        break;
-                    case 'erase':
-                        eraseStroke(o.points, o.size);
-                        break;
-                    case 'text':
-                        drawText(o.x, o.y, o.text, o.color);
-                        break;
-                    case 'rectUndo':
-                        ctx.putImageData(o.img, o.rect.x, o.rect.y);
-                        break;
-                    case 'group':
-                        if (o.ops) {
-                            for (const subOp of o.ops) {
-                                repaintFromSequence([subOp]);
-                            }
-                        }
-                        break;
-                    case 'move':
-                        // 移動操作の適用
-                        if (o.ops) {
-                            for (const subOp of o.ops) {
-                                if (subOp.kind === 'stroke') {
-                                    const movedPoints = subOp.points.map(p => ({
-                                        x: p.x + o.dx,
-                                        y: p.y + o.dy
-                                    }));
-                                    strokeDraw(movedPoints, subOp.size, subOp.color);
-                                }
-                            }
-                        }
-                        break;
-                }
-            }
+            const ops = seq.flatMap(o => o.kind === 'group' ? o.ops : [o]);
+            const lastBg = ops.findLast(o => o.kind === 'bg');
+            syncBackground(lastBg ? lastBg.newBg : baseBg);
+            clearCanvas(bg);
+            for (const op of ops) drawOp(op);
         }
 
         // ===== History実装（全30種類） =====
@@ -743,6 +735,7 @@
 
                     if (dist <= this.distThreshold) {
                         top.points = top.points.concat(op.points);
+                        this.redoStack.length = 0;
                         repaintFromSequence(this.undoStack);
                         this._lastTime = now;
                         return;
@@ -761,30 +754,19 @@
             constructor() {
                 this.undoStack = [];
                 this.redoStack = [];
-                this.snapBefore = null;
             }
 
             capture() {
-                return ctx.getImageData(0, 0, W, H);
+                return { image: ctx.getImageData(0, 0, cv.width, cv.height), bg };
             }
 
-            restore(img) {
-                ctx.putImageData(img, 0, 0);
-                // bg同期
-                const p = ctx.getImageData(0, 0, 1, 1).data;
-                bg = { r: p[0], g: p[1], b: p[2] };
-            }
-
-            beginOp() {
-                this.snapBefore = this.capture();
-            }
-
-            endOp() {
-                this.snapBefore = null;
+            restore(snapshot) {
+                ctx.putImageData(snapshot.image, 0, 0);
+                syncBackground(snapshot.bg);
             }
 
             do(op) {
-                const before = this.snapBefore ?? this.capture();
+                const before = this.capture();
                 this.undoStack.push({ before, op, after: null });
                 repaintFromSequence(this.undoStack.map(x => x.op));
                 this.undoStack[this.undoStack.length - 1].after = this.capture();
@@ -821,17 +803,16 @@
             }
 
             do(op) {
+                this.checkpoints = this.checkpoints.filter(cp => cp.idx <= this.ops.length);
                 this.ops.push(op);
                 this.redoStack.length = 0;
-
+                this.rebuild();
                 if (this.ops.length % this.N === 0) {
                     this.checkpoints.push({
-                        idx: this.ops.length,
-                        img: ctx.getImageData(0, 0, W, H)
+                        idx: this.ops.length, bg,
+                        img: ctx.getImageData(0, 0, cv.width, cv.height)
                     });
                 }
-
-                repaintFromSequence(this.ops);
             }
 
             undo() {
@@ -843,31 +824,18 @@
             redo() {
                 if (!this.redoStack.length) return;
                 this.ops.push(this.redoStack.pop());
-                repaintFromSequence(this.ops);
+                this.rebuild();
             }
 
             rebuild() {
-                let img = null, start = 0;
-
-                // 最も近いチェックポイントを探す
-                for (let i = this.checkpoints.length - 1; i >= 0; i--) {
-                    const cp = this.checkpoints[i];
-                    if (cp.idx <= this.ops.length) {
-                        img = cp.img;
-                        start = cp.idx;
-                        break;
-                    }
+                const cp = this.checkpoints.findLast(c => c.idx <= this.ops.length);
+                if (!cp || this.ops.slice(cp.idx).some(o => o.kind === 'bg')) {
+                    repaintFromSequence(this.ops);
+                    return;
                 }
-
-                if (img) {
-                    ctx.putImageData(img, 0, 0);
-                    const p = ctx.getImageData(0, 0, 1, 1).data;
-                    bg = { r: p[0], g: p[1], b: p[2] };
-                }
-
-                // チェックポイント以降を再生
-                const opsToReplay = this.ops.slice(start);
-                repaintFromSequence(this.ops);
+                ctx.putImageData(cp.img, 0, 0);
+                syncBackground(cp.bg);
+                this.ops.slice(cp.idx).forEach(drawOp);
             }
 
             getStats() {
@@ -955,42 +923,39 @@
         class HistoryMemento {
             constructor() {
                 this.seq = [];
-                this.redo = [];
-                this.lastCanvas = null;
+                this.redoStack = [];
+                this.mementos = new Map();
             }
 
             do(op) {
-                if (op.kind === 'bg') {
-                    this.lastCanvas = ctx.getImageData(0, 0, W, H);
+                for (const item of this.redoStack) this.mementos.delete(item);
+                if (op.kind === 'bg' || op.kind === 'clear') {
+                    this.mementos.set(op, { img: ctx.getImageData(0, 0, cv.width, cv.height), bg });
                 }
                 this.seq.push(op);
-                this.redo.length = 0;
+                this.redoStack.length = 0;
                 repaintFromSequence(this.seq);
             }
 
             undo() {
                 if (!this.seq.length) return;
                 const op = this.seq.pop();
-                this.redo.push(op);
-
-                if (op.kind === 'bg' && this.lastCanvas) {
-                    ctx.putImageData(this.lastCanvas, 0, 0);
-                    const p = ctx.getImageData(0, 0, 1, 1).data;
-                    bg = { r: p[0], g: p[1], b: p[2] };
-                    this.lastCanvas = null;
-                } else {
-                    repaintFromSequence(this.seq);
-                }
+                this.redoStack.push(op);
+                const saved = this.mementos.get(op);
+                if (saved) {
+                    ctx.putImageData(saved.img, 0, 0);
+                    syncBackground(saved.bg);
+                } else repaintFromSequence(this.seq);
             }
 
             redo() {
-                if (!this.redo.length) return;
-                this.seq.push(this.redo.pop());
+                if (!this.redoStack.length) return;
+                this.seq.push(this.redoStack.pop());
                 repaintFromSequence(this.seq);
             }
 
             getStats() {
-                return `Ops: ${this.seq.length}, Memento: ${this.lastCanvas ? 'Yes' : 'No'}`;
+                return `Ops: ${this.seq.length}, Mementos: ${this.mementos.size}`;
             }
         }
 
@@ -998,70 +963,52 @@
         class HistoryCoWTiles {
             constructor(tileSize = 64) {
                 this.ts = tileSize;
-                this.layers = [new Map()];
-                this.cur = 0;
-                this.redo = [];
+                this.layers = [{ tiles: new Map(), bg }];
+                this.redoStack = [];
                 this.ops = [];
             }
 
-            tileKey(x, y) {
-                return (x << 16) | y;
-            }
-
-            snapshotTiles() {
-                const L = new Map(this.layers[this.cur]);
-                this.layers.push(L);
-                this.cur = this.layers.length - 1;
-                this.redo.length = 0;
-            }
-
-            paintToTiles(op) {
-                const ts = this.ts;
-                const bx = bboxOfPoints(op.points, op.size);
-
-                for (let ty = (bx.y / ts | 0); ty <= ((bx.y + bx.h - 1) / ts | 0); ty++) {
-                    for (let tx = (bx.x / ts | 0); tx <= ((bx.x + bx.w - 1) / ts | 0); tx++) {
-                        const k = this.tileKey(tx, ty);
-                        const L = this.layers[this.cur];
-
-                        if (!L.has(k)) {
-                            const img = ctx.getImageData(
-                                tx * ts, ty * ts,
-                                Math.min(ts, W - tx * ts),
-                                Math.min(ts, H - ty * ts)
-                            );
-                            L.set(k, img);
-                        }
-                    }
-                }
-            }
-
             do(op) {
-                this.snapshotTiles();
-                if (op.kind === 'stroke') {
-                    this.paintToTiles(op);
-                }
+                this.redoStack.length = 0;
                 this.ops.push(op);
                 repaintFromSequence(this.ops);
+                const ts = this.ts;
+                const r = op.points ? deviceRect(bboxOfPoints(op.points, op.size))
+                    : { x: 0, y: 0, w: cv.width, h: cv.height };
+                const tiles = new Map(this.layers.at(-1).tiles);
+                for (let y = Math.floor(r.y / ts) * ts; y < r.y + r.h; y += ts) {
+                    for (let x = Math.floor(r.x / ts) * ts; x < r.x + r.w; x += ts) {
+                        const img = ctx.getImageData(x, y, Math.min(ts, cv.width-x), Math.min(ts, cv.height-y));
+                        tiles.set(y * cv.width + x, {x, y, img});
+                    }
+                }
+                this.layers.push({ tiles, bg, op });
+            }
+
+            restore() {
+                const layer = this.layers.at(-1);
+                syncBackground(layer.bg);
+                clearCanvas(bg);
+                for (const {img, x, y} of layer.tiles.values()) ctx.putImageData(img, x, y);
             }
 
             undo() {
-                if (this.cur === 0) return;
-                this.redo.push(this.layers.pop());
+                if (!this.ops.length) return;
+                this.redoStack.push(this.layers.pop());
                 this.ops.pop();
-                this.cur = this.layers.length - 1;
-                repaintFromSequence(this.ops);
+                this.restore();
             }
 
             redo() {
-                if (!this.redo.length) return;
-                this.layers.push(this.redo.pop());
-                this.cur = this.layers.length - 1;
-                repaintFromSequence(this.ops);
+                if (!this.redoStack.length) return;
+                const layer = this.redoStack.pop();
+                this.layers.push(layer);
+                this.ops.push(layer.op);
+                this.restore();
             }
 
             getStats() {
-                return `Layers: ${this.layers.length}, Tiles: ${this.layers[this.cur].size}`;
+                return `Layers: ${this.layers.length}, Tiles: ${this.layers.at(-1).tiles.size}`;
             }
         }
 
@@ -1069,26 +1016,27 @@
         class HistoryDirtyRect {
             constructor() {
                 this.seq = [];
-                this.redo = [];
+                this.redoStack = [];
             }
 
             do(op) {
                 if (op.kind === 'stroke' || op.kind === 'erase') {
-                    const r = bboxOfPoints(op.points, op.size || 20);
+                    const r = deviceRect(bboxOfPoints(op.points, op.size || 20));
+                    if (!r.w || !r.h) return;
                     const img = ctx.getImageData(r.x, r.y, r.w, r.h);
                     this.seq.push({ kind: 'patch', before: { rect: r, img }, op });
                 } else {
                     this.seq.push({ kind: 'op', op });
                 }
 
-                this.redo.length = 0;
+                this.redoStack.length = 0;
                 repaintFromSequence(this.seq.map(x => x.op));
             }
 
             undo() {
                 if (!this.seq.length) return;
                 const it = this.seq.pop();
-                this.redo.push(it);
+                this.redoStack.push(it);
 
                 if (it.kind === 'patch') {
                     ctx.putImageData(it.before.img, it.before.rect.x, it.before.rect.y);
@@ -1098,8 +1046,8 @@
             }
 
             redo() {
-                if (!this.redo.length) return;
-                const it = this.redo.pop();
+                if (!this.redoStack.length) return;
+                const it = this.redoStack.pop();
                 this.seq.push(it);
                 repaintFromSequence(this.seq.map(x => x.op));
             }
@@ -1149,12 +1097,13 @@
         class HistoryEditScript {
             constructor() {
                 this.seq = [];
-                this.redo = [];
+                this.redoStack = [];
             }
 
             do(op) {
                 if (op.kind === 'stroke' || op.kind === 'erase') {
-                    const r = bboxOfPoints(op.points, op.size || 20);
+                    const r = deviceRect(bboxOfPoints(op.points, op.size || 20));
+                    if (!r.w || !r.h) return;
                     const before = ctx.getImageData(r.x, r.y, r.w, r.h);
                     this.seq.push({
                         kind: 'rle',
@@ -1166,14 +1115,14 @@
                     this.seq.push({ kind: 'op', op });
                 }
 
-                this.redo.length = 0;
+                this.redoStack.length = 0;
                 repaintFromSequence(this.seq.map(x => x.op));
             }
 
             undo() {
                 if (!this.seq.length) return;
                 const it = this.seq.pop();
-                this.redo.push(it);
+                this.redoStack.push(it);
 
                 if (it.kind === 'rle') {
                     const img = rleDecode(it.before, it.rect.w, it.rect.h);
@@ -1184,8 +1133,8 @@
             }
 
             redo() {
-                if (!this.redo.length) return;
-                const it = this.redo.pop();
+                if (!this.redoStack.length) return;
+                const it = this.redoStack.pop();
                 this.seq.push(it);
                 repaintFromSequence(this.seq.map(x => x.op));
             }
@@ -1206,13 +1155,9 @@
             }
 
             do(op) {
-                if (op.kind === 'bg') {
-                    this.bgOps.push(op);
-                    this.redoBg.length = 0;
-                } else {
-                    this.paintOps.push(op);
-                    this.redoPaint.length = 0;
-                }
+                this.redoBg.length = this.redoPaint.length = 0;
+                if (op.kind === 'bg') this.bgOps.push(op);
+                else this.paintOps.push(op);
                 repaintFromSequence(this.bgOps.concat(this.paintOps));
             }
 
@@ -1235,7 +1180,7 @@
                 const p = this.redoPaint[this.redoPaint.length - 1];
                 const b = this.redoBg[this.redoBg.length - 1];
 
-                const which = (!b || (p && p.id > b.id)) ? 'paint' : 'bg';
+                const which = (!b || (p && p.id < b.id)) ? 'paint' : 'bg';
 
                 if (which === 'paint' && this.redoPaint.length) {
                     this.paintOps.push(this.redoPaint.pop());
@@ -1255,7 +1200,7 @@
         class HistoryTxn {
             constructor() {
                 this.seq = [];
-                this.redo = [];
+                this.redoStack = [];
                 this.stack = [];
             }
 
@@ -1266,8 +1211,12 @@
             end() {
                 const g = this.stack.pop();
                 if (!g || !g.length) return;
+                if (this.stack.length) {
+                    this.stack.at(-1).push(...g);
+                    return;
+                }
                 this.seq.push({ kind: 'group', ops: g });
-                this.redo.length = 0;
+                this.redoStack.length = 0;
                 repaintFromSequence(this.flatten());
             }
 
@@ -1277,20 +1226,20 @@
                     repaintFromSequence(this.flatten().concat(this.stack.flat(2)));
                 } else {
                     this.seq.push({ kind: 'op', op });
-                    this.redo.length = 0;
+                    this.redoStack.length = 0;
                     repaintFromSequence(this.flatten());
                 }
             }
 
             undo() {
                 if (!this.seq.length) return;
-                this.redo.push(this.seq.pop());
+                this.redoStack.push(this.seq.pop());
                 repaintFromSequence(this.flatten());
             }
 
             redo() {
-                if (!this.redo.length) return;
-                this.seq.push(this.redo.pop());
+                if (!this.redoStack.length) return;
+                this.seq.push(this.redoStack.pop());
                 repaintFromSequence(this.flatten());
             }
 
@@ -1352,18 +1301,18 @@
         class HistorySelective {
             constructor() {
                 this.seq = [];
-                this.redo = [];
+                this.redoStack = [];
             }
 
             do(op) {
                 this.seq.push(op);
-                this.redo.length = 0;
+                this.redoStack.length = 0;
                 repaintFromSequence(this.seq);
             }
 
             undo() {
                 if (!this.seq.length) return;
-                this.redo.push(this.seq.pop());
+                this.redoStack.push({index: this.seq.length-1, op: this.seq.pop()});
                 repaintFromSequence(this.seq);
             }
 
@@ -1371,7 +1320,7 @@
                 for (let i = this.seq.length - 1; i >= 0; i--) {
                     if (pred(this.seq[i])) {
                         const [x] = this.seq.splice(i, 1);
-                        this.redo.push(x);
+                        this.redoStack.push({index: i, op: x});
                         break;
                     }
                 }
@@ -1383,13 +1332,14 @@
             }
 
             redo() {
-                if (!this.redo.length) return;
-                this.seq.push(this.redo.pop());
+                if (!this.redoStack.length) return;
+                const {index, op} = this.redoStack.pop();
+                this.seq.splice(index, 0, op);
                 repaintFromSequence(this.seq);
             }
 
             getStats() {
-                return `Ops: ${this.seq.length}, Selective redo: ${this.redo.length}`;
+                return `Ops: ${this.seq.length}, Selective redo: ${this.redoStack.length}`;
             }
         }
 
@@ -1397,28 +1347,60 @@
         class HistoryRing {
             constructor(max = 200) {
                 this.seq = [];
-                this.redo = [];
-                this.max = max;
+                this.redoStack = [];
+                this.max = Math.max(1, Math.floor(max));
+                this.base = null;
+            }
+
+            repaint() {
+                if (!this.base) return repaintFromSequence(this.seq);
+                syncBackground(this.base.bg);
+                ctx.putImageData(this.base.img, 0, 0);
+                for (const op of this.seq) {
+                    if (op.kind === 'bg') this.recolor(op.newBg);
+                    else drawOp(op);
+                }
+            }
+
+            recolor(next) {
+                const img = ctx.getImageData(0, 0, cv.width, cv.height);
+                const d = img.data;
+                for (let i=0; i<d.length; i+=4) {
+                    if (d[i]===bg.r && d[i+1]===bg.g && d[i+2]===bg.b) {
+                        d[i] = next.r; d[i+1] = next.g; d[i+2] = next.b;
+                    }
+                }
+                syncBackground(next);
+                ctx.putImageData(img,0,0);
             }
 
             do(op) {
-                if (this.seq.length >= this.max) {
-                    this.seq.shift();
-                }
+                this.redoStack.length = 0;
                 this.seq.push(op);
-                this.redo.length = 0;
-                repaintFromSequence(this.seq);
+                this.trim();
+                this.repaint();
+            }
+
+            trim() {
+                this.max = Math.max(1, Math.floor(this.max));
+                if (this.seq.length <= this.max) return;
+                const keep = this.seq.splice(-this.max);
+                this.repaint();
+                this.base = { bg, img: ctx.getImageData(0, 0, cv.width, cv.height) };
+                this.seq = keep;
             }
 
             undo() {
                 if (!this.seq.length) return;
-                this.redo.push(this.seq.pop());
-                repaintFromSequence(this.seq);
+                this.redoStack.push(this.seq.pop());
+                this.repaint();
             }
 
             redo() {
-                if (!this.redo.length) return;
-                this.do(this.redo.pop());
+                if (!this.redoStack.length) return;
+                this.seq.push(this.redoStack.pop());
+                this.trim();
+                this.repaint();
             }
 
             getStats() {
@@ -1501,51 +1483,35 @@
         class HistoryLazyReplay {
             constructor() {
                 this.seq = [];
-                this.redo = [];
+                this.redoStack = [];
                 this.coarse = true;
             }
 
             do(op) {
                 this.seq.push(op);
-                this.redo.length = 0;
+                this.redoStack.length = 0;
                 this.repaint();
             }
 
             undo() {
                 if (!this.seq.length) return;
-                this.redo.push(this.seq.pop());
+                this.redoStack.push(this.seq.pop());
                 this.repaint();
             }
 
             redo() {
-                if (!this.redo.length) return;
-                this.seq.push(this.redo.pop());
+                if (!this.redoStack.length) return;
+                this.seq.push(this.redoStack.pop());
                 this.repaint();
             }
 
             repaint() {
-                if (this.coarse) {
-                    // 粗い再生（高速）
-                    let curBg = bg;
-                    for (const o of this.seq) {
-                        if (o.kind === 'bg') curBg = { ...o.newBg };
-                    }
-                    clearCanvas(curBg);
-
-                    for (const o of this.seq) {
-                        if (o.kind === 'stroke') {
-                            // 点を間引いて描画
-                            const thin = {
-                                points: o.points.filter((_, i) => i % 2 === 0),
-                                size: o.size,
-                                color: o.color
-                            };
-                            strokeDraw(thin.points, thin.size, thin.color);
-                        }
-                    }
-                } else {
-                    repaintFromSequence(this.seq);
-                }
+                const ops = this.coarse ? this.seq.map(o => {
+                    if (o.kind !== 'stroke') return o;
+                    const points = o.points.filter((_, i) => i % 2 === 0 || i === o.points.length - 1);
+                    return { ...o, points };
+                }) : this.seq;
+                repaintFromSequence(ops);
             }
 
             toggleDetail() {
@@ -1578,60 +1544,49 @@
         class HistoryZipCP {
             constructor() {
                 this.seq = [];
-                this.redo = [];
+                this.redoStack = [];
                 this.cp = [];
                 this.N = 12;
             }
 
             do(op) {
                 this.seq.push(op);
-                this.redo.length = 0;
+                this.redoStack.length = 0;
 
-                if (this.seq.length % this.N === 0) {
-                    const url = cv.toDataURL('image/webp', 0.8);
-                    this.cp.push({ idx: this.seq.length, url });
-                }
-
+                this.cp = this.cp.filter(c => c.idx < this.seq.length);
                 repaintFromSequence(this.seq);
+                if (this.seq.length % this.N === 0) {
+                    const data = rleEncode(ctx.getImageData(0, 0, cv.width, cv.height));
+                    this.cp.push({ idx: this.seq.length, data, bg });
+                }
             }
 
             undo() {
                 if (!this.seq.length) return;
-                this.redo.push(this.seq.pop());
+                this.redoStack.push(this.seq.pop());
                 this.rebuild();
             }
 
             redo() {
-                if (!this.redo.length) return;
-                this.seq.push(this.redo.pop());
-                repaintFromSequence(this.seq);
+                if (!this.redoStack.length) return;
+                this.seq.push(this.redoStack.pop());
+                this.rebuild();
             }
 
             rebuild() {
-                let used = null;
-                for (let i = this.cp.length - 1; i >= 0; i--) {
-                    if (this.cp[i].idx <= this.seq.length) {
-                        used = this.cp[i];
-                        break;
-                    }
-                }
-
-                if (used) {
-                    const img = new Image();
-                    img.onload = () => {
-                        ctx.drawImage(img, 0, 0);
-                        const remaining = this.seq.slice(used.idx);
-                        repaintFromSequence(remaining);
-                    };
-                    img.src = used.url;
-                } else {
+                const cp = this.cp.findLast(c => c.idx <= this.seq.length);
+                if (!cp || this.seq.slice(cp.idx).some(o => o.kind === 'bg')) {
                     repaintFromSequence(this.seq);
+                    return;
                 }
+                syncBackground(cp.bg);
+                ctx.putImageData(rleDecode(cp.data, cv.width, cv.height), 0, 0);
+                this.seq.slice(cp.idx).forEach(drawOp);
             }
 
             getStats() {
-                const totalSize = this.cp.reduce((sum, c) => sum + c.url.length, 0);
-                return `CP: ${this.cp.length}, Size: ${(totalSize / 1024).toFixed(1)}KB`;
+                const runs = this.cp.reduce((sum, c) => sum + c.data.length, 0);
+                return `CP: ${this.cp.length}, RLE: ${runs} runs`;
             }
         }
 
@@ -1659,6 +1614,7 @@
                 this.bgLWW = null;
                 this.clock = 0;
                 this.stack = [];
+                this.redoStack = [];
             }
 
             ts() {
@@ -1666,10 +1622,11 @@
             }
 
             do(op) {
+                this.redoStack.length = 0;
                 if (op.kind === 'bg') {
                     this.bgLWW = { ts: this.ts(), val: { ...op.newBg } };
                     this.stack.push({ t: 'bg', op });
-                } else if (op.kind === 'stroke') {
+                } else {
                     this.strokes.set(op.id, { op, ts: this.ts() });
                     this.stack.push({ t: 'add', id: op.id });
                 }
@@ -1679,6 +1636,7 @@
             undo() {
                 if (!this.stack.length) return;
                 const e = this.stack.pop();
+                this.redoStack.push(e);
 
                 if (e.t === 'add') {
                     this.tombs.add(e.id);
@@ -1694,10 +1652,11 @@
             }
 
             redo() {
-                const ids = [...this.tombs];
-                if (!ids.length) return;
-                const id = ids[ids.length - 1];
-                this.tombs.delete(id);
+                if (!this.redoStack.length) return;
+                const entry = this.redoStack.pop();
+                this.stack.push(entry);
+                if (entry.t === 'bg') this.bgLWW = { ts: this.ts(), val: entry.op.newBg };
+                else this.tombs.delete(entry.id);
                 this.render();
             }
 
@@ -1743,6 +1702,7 @@
 
                     if (dist <= this.distThreshold) {
                         top.points = top.points.concat(op.points);
+                        this.redoStack.length = 0;
                         repaintFromSequence(this.undoStack);
                         this._lastTime = now;
                         return;
@@ -1870,7 +1830,7 @@
         class HistorySnapLog {
             constructor() {
                 this.seq = [];
-                this.redo = [];
+                this.redoStack = [];
                 this.snapKey = 'undo_lab_snap';
                 this.logKey = 'undo_lab_log';
                 this.N = 12;
@@ -1882,7 +1842,11 @@
                     localStorage.setItem(this.logKey, JSON.stringify(this.seq));
 
                     if (this.seq.length % this.N === 0) {
-                        localStorage.setItem(this.snapKey, cv.toDataURL('image/webp', 0.8));
+                        const data = rleEncode(ctx.getImageData(0, 0, cv.width, cv.height));
+                        localStorage.setItem(this.snapKey, JSON.stringify({
+                            data, w: cv.width, h: cv.height, bg,
+                            prefix: JSON.stringify(this.seq), count: this.seq.length
+                        }));
                     }
                 } catch (e) {
                     console.warn('SnapLog save failed:', e);
@@ -1896,39 +1860,43 @@
                         this.seq = JSON.parse(log);
                     }
 
-                    const snap = localStorage.getItem(this.snapKey);
-                    if (snap) {
-                        const img = new Image();
-                        img.onload = () => {
-                            ctx.drawImage(img, 0, 0);
-                            repaintFromSequence(this.seq);
-                        };
-                        img.src = snap;
-                    } else {
-                        repaintFromSequence(this.seq);
+                    // ログを正とし、一致するスナップショットだけを読み込む。
+                    const snapshot = localStorage.getItem(this.snapKey);
+                    if (snapshot?.startsWith('{')) {
+                        const saved = JSON.parse(snapshot);
+                        if (saved.w === cv.width && saved.h === cv.height &&
+                            saved.prefix === JSON.stringify(this.seq.slice(0, saved.count)) &&
+                            !this.seq.slice(saved.count).some(o => o.kind === 'bg')) {
+                            syncBackground(saved.bg);
+                            ctx.putImageData(rleDecode(saved.data, cv.width, cv.height), 0, 0);
+                            this.seq.slice(saved.count).forEach(drawOp);
+                            return;
+                        }
                     }
+                    repaintFromSequence(this.seq);
                 } catch (e) {
                     console.warn('SnapLog load failed:', e);
+                    repaintFromSequence(this.seq);
                 }
             }
 
             do(op) {
                 this.seq.push(op);
-                this.redo.length = 0;
+                this.redoStack.length = 0;
                 repaintFromSequence(this.seq);
                 this.save();
             }
 
             undo() {
                 if (!this.seq.length) return;
-                this.redo.push(this.seq.pop());
+                this.redoStack.push(this.seq.pop());
                 repaintFromSequence(this.seq);
                 this.save();
             }
 
             redo() {
-                if (!this.redo.length) return;
-                this.seq.push(this.redo.pop());
+                if (!this.redoStack.length) return;
+                this.seq.push(this.redoStack.pop());
                 repaintFromSequence(this.seq);
                 this.save();
             }
@@ -1943,51 +1911,54 @@
         class HistoryVector {
             constructor() {
                 this.seq = [];
-                this.redo = [];
+                this.redoStack = [];
                 this.selected = null;
             }
 
             do(op) {
                 this.seq.push(op);
-                this.redo.length = 0;
-                this.selected = op;
-                repaintFromSequence(this.seq);
+                this.redoStack.length = 0;
+                this.repaint();
+            }
+
+            transformLast(transform) {
+                const before = this.selected;
+                if (!before?.points) return;
+                const after = { ...before, points: before.points.map(transform) };
+                this.do({kind:'transform', before, after, id:opId++});
             }
 
             moveLast(dx, dy) {
-                if (!this.selected || !this.selected.points) return;
-
-                for (const p of this.selected.points) {
-                    p.x += dx;
-                    p.y += dy;
-                }
-                repaintFromSequence(this.seq);
+                this.transformLast(p => ({x: p.x + dx, y: p.y + dy}));
             }
 
             scaleLast(factor) {
-                if (!this.selected || !this.selected.points) return;
+                this.transformLast(p => ({
+                    x: W/2 + (p.x - W/2) * factor,
+                    y: H/2 + (p.y - H/2) * factor
+                }));
+            }
 
-                const center = { x: W / 2, y: H / 2 };
-                for (const p of this.selected.points) {
-                    p.x = center.x + (p.x - center.x) * factor;
-                    p.y = center.y + (p.y - center.y) * factor;
+            repaint() {
+                const visible = [];
+                for (const op of this.seq) {
+                    if (op.kind === 'transform') visible[visible.length - 1] = op.after;
+                    else visible.push(op);
                 }
-                repaintFromSequence(this.seq);
+                this.selected = visible.at(-1);
+                repaintFromSequence(visible);
             }
 
             undo() {
                 if (!this.seq.length) return;
-                this.redo.push(this.seq.pop());
-                this.selected = this.seq[this.seq.length - 1];
-                repaintFromSequence(this.seq);
+                this.redoStack.push(this.seq.pop());
+                this.repaint();
             }
 
             redo() {
-                if (!this.redo.length) return;
-                const op = this.redo.pop();
-                this.seq.push(op);
-                this.selected = op;
-                repaintFromSequence(this.seq);
+                if (!this.redoStack.length) return;
+                this.seq.push(this.redoStack.pop());
+                this.repaint();
             }
 
             getStats() {
@@ -1999,13 +1970,13 @@
         class HistoryText {
             constructor() {
                 this.seq = [];
-                this.redo = [];
+                this.redoStack = [];
                 this.cursor = { x: 100, y: 100 };
             }
 
             do(op) {
                 this.seq.push(op);
-                this.redo.length = 0;
+                this.redoStack.length = 0;
                 repaintFromSequence(this.seq);
             }
 
@@ -2016,13 +1987,13 @@
 
             undo() {
                 if (!this.seq.length) return;
-                this.redo.push(this.seq.pop());
+                this.redoStack.push(this.seq.pop());
                 repaintFromSequence(this.seq);
             }
 
             redo() {
-                if (!this.redo.length) return;
-                this.seq.push(this.redo.pop());
+                if (!this.redoStack.length) return;
+                this.seq.push(this.redoStack.pop());
                 repaintFromSequence(this.seq);
             }
 
@@ -2045,6 +2016,9 @@
             ui.treeToggle.classList.add('hidden');
             ui.tree.classList.add('hidden');
 
+            baseBg = hexToRgb('#ffffff');
+            syncBackground(baseBg);
+            clearCanvas(bg);
             switch (kind) {
                 case 'stack': backend = new HistoryStack(); break;
                 case 'coalesce':
@@ -2102,7 +2076,10 @@
                 case 'textEdit': backend = new HistoryText(); break;
             }
 
-            redraw();
+            const moveTool = document.querySelector('[data-tool="move"]');
+            moveTool.disabled = kind !== 'vecEdit';
+            moveTool.title = moveTool.disabled ? '29番のベクタ編集で使用' : '最後の線を移動';
+            if (moveTool.disabled && currentTool === 'move') document.querySelector('[data-tool="brush"]').click();
             renderTree();
             updateCode(kind);
             updateStats();
@@ -2110,11 +2087,6 @@
             const algoText = ui.algo.options[ui.algo.selectedIndex].text;
             ui.modeInfo.textContent = `モード: ${algoText}`;
         }
-        // ===== 再描画 =====
-        function redraw() {
-            clearCanvas(bg);
-        }
-
         // ===== ツリー表示 =====
         function renderTree() {
             if (!(backend instanceof HistoryBranch) &&
@@ -2124,6 +2096,7 @@
                 return;
             }
 
+            ui.tree.classList.toggle('hidden', !ui.showTree.checked);
             if (!ui.showTree.checked) {
                 ui.tree.innerHTML = '';
                 return;
@@ -2191,124 +2164,71 @@
         function pos(e) {
             const r = cv.getBoundingClientRect();
             return {
-                x: Math.round(e.clientX - r.left),
-                y: Math.round(e.clientY - r.top)
+                x: Math.round((e.clientX - r.left) * W / r.width),
+                y: Math.round((e.clientY - r.top) * H / r.height)
             };
         }
 
-        cv.addEventListener('pointerdown', e => {
-            cv.setPointerCapture(e.pointerId);
-            down = true;
-            const p = pos(e);
+        let activePointer = null;
+        function resetPreview() {
+            live.clearRect(0, 0, W, H);
+            activePointer = null;
+            curPoints = null;
+        }
 
+        cv.addEventListener('pointerdown', e => {
+            if (activePointer !== null || e.button !== 0) return;
+            const p = pos(e);
             if (currentTool === 'text') {
                 const text = prompt('テキストを入力:');
-                if (text && backend) {
-                    if (backend instanceof HistoryText) {
-                        backend.insertText(p.x, p.y, text, fg);
-                    } else {
-                        backend.do(OpText(p.x, p.y, text, fg));
-                    }
-                }
-                down = false;
+                if (!text) return;
+                if (backend instanceof HistoryText) backend.insertText(p.x, p.y, text, fg);
+                else backend.do(OpText(p.x, p.y, text, fg));
+                updateStats();
                 return;
             }
-
+            cv.setPointerCapture(e.pointerId);
+            activePointer = e.pointerId;
             curPoints = [p];
-
-            if (backend instanceof HistoryTxn) backend.begin();
-            if (backend instanceof HistorySnapshot) backend.beginOp();
         });
 
         cv.addEventListener('pointermove', e => {
-            if (!down || !curPoints) return;
-
+            if (activePointer !== e.pointerId) return;
             const p = pos(e);
-
-            if (shiftKey && curPoints.length === 1) {
-                // Shift押下で直線
-                curPoints = [curPoints[0], p];
-            } else {
-                curPoints.push(p);
+            if (e.shiftKey) {
+                curPoints.length = 1;
+                live.clearRect(0, 0, W, H);
             }
-
-            const lastPoint = curPoints[curPoints.length - 2];
-
-            if (currentTool === 'brush') {
-                strokeDraw([lastPoint, p], size, fg);
-            } else if (currentTool === 'eraser') {
-                eraseStroke([lastPoint, p], eraserSize);
-            }
+            const last = curPoints.at(-1);
+            curPoints.push(p);
+            if (currentTool === 'brush') strokeDraw([last,p], size, fg, live);
+            if (currentTool === 'eraser') strokeDraw([last,p], eraserSize, bg, live);
         });
 
         cv.addEventListener('pointerup', e => {
-            if (!down) return;
-            down = false;
-
-            if (!curPoints || curPoints.length < 2) {
-                curPoints = null;
-                return;
-            }
-
-            let op;
-            if (currentTool === 'brush') {
-                op = OpStroke(curPoints, fg, size);
-            } else if (currentTool === 'eraser') {
-                op = OpErase(curPoints, eraserSize);
-            } else if (currentTool === 'move' && backend instanceof HistoryVector) {
-                const dx = curPoints[curPoints.length - 1].x - curPoints[0].x;
-                const dy = curPoints[curPoints.length - 1].y - curPoints[0].y;
-                backend.moveLast(dx, dy);
-                curPoints = null;
-                return;
-            }
-
-            if (op && backend) {
+            if (activePointer !== e.pointerId) return;
+            const end = pos(e);
+            const last = curPoints.at(-1);
+            if (curPoints.length === 1 || last.x !== end.x || last.y !== end.y) curPoints.push(end);
+            const points = curPoints;
+            resetPreview();
+            if (currentTool === 'move' && backend instanceof HistoryVector) {
+                backend.moveLast(end.x - points[0].x, end.y - points[0].y);
+            } else {
+                const op = currentTool === 'eraser' ? OpErase(points, eraserSize) : OpStroke(points, fg, size);
+                if (backend instanceof HistoryTxn) backend.begin();
                 backend.do(op);
+                if (backend instanceof HistoryTxn) backend.end();
             }
-
-            if (backend instanceof HistoryTxn) backend.end();
-            if (backend instanceof HistorySnapshot) backend.endOp();
-
-            curPoints = null;
             renderTree();
             updateStats();
         });
 
-        cv.addEventListener('pointercancel', () => {
-            down = false;
-            curPoints = null;
-        });
-
-        cv.addEventListener('pointerleave', () => {
-            if (!cv.hasPointerCapture) {
-                down = false;
-                curPoints = null;
-            }
-        });
-
-        // ===== キーボードイベント =====
-        document.addEventListener('keydown', e => {
-            shiftKey = e.shiftKey;
-
-            if (e.ctrlKey || e.metaKey) {
-                if (e.key === 'z') {
-                    e.preventDefault();
-                    backend?.undo?.();
-                    renderTree();
-                    updateStats();
-                } else if (e.key === 'y') {
-                    e.preventDefault();
-                    backend?.redo?.();
-                    renderTree();
-                    updateStats();
-                }
-            }
-        });
-
-        document.addEventListener('keyup', e => {
-            shiftKey = e.shiftKey;
-        });
+        for (const event of ['pointercancel', 'lostpointercapture']) {
+            cv.addEventListener(event, e => {
+                if (activePointer === e.pointerId) resetPreview();
+            });
+        }
 
         // ===== ツール選択 =====
         $$('.tool-btn').forEach(btn => {
@@ -2334,10 +2254,7 @@
         });
 
         ui.clear.addEventListener('click', () => {
-            const old = { ...bg };
-            bg = hexToRgb('#ffffff');
-            ui.bg.value = '#ffffff';
-            backend?.do?.(OpBgChange(old, bg));
+            backend.do({ kind: 'clear', id: opId++ });
             updateStats();
         });
 
@@ -2357,9 +2274,7 @@
         });
 
         ui.bg.addEventListener('input', () => {
-            const old = { ...bg };
-            bg = hexToRgb(ui.bg.value);
-            backend?.do?.(OpBgChange(old, bg));
+            backend.do(OpBgChange(bg, hexToRgb(ui.bg.value)));
             updateStats();
         });
 
@@ -2385,7 +2300,11 @@
 
         ui.maxHistory.addEventListener('input', () => {
             if (backend instanceof HistoryRing) {
-                backend.max = +ui.maxHistory.value;
+                if (ui.maxHistory.validity.valid && ui.maxHistory.value) {
+                    backend.max = +ui.maxHistory.value;
+                    backend.trim();
+                    backend.repaint();
+                }
             }
         });
 
@@ -2440,208 +2359,28 @@
         });
 
         ui.toggle.addEventListener('click', () => {
-            $('#codeWrap').classList.toggle('hidden');
+            ui.code.classList.toggle('hidden');
         });
 
         // ===== コード表示 =====
-        const CODE = {
-            stack: `// 線形スタック (Command Pattern)
-class HistoryStack {
- constructor() {
-   this.undoStack = [];
-   this.redoStack = [];
- }
- 
- do(op) {
-   this.undoStack.push(op);
-   this.redoStack.length = 0;
-   repaintFromSequence(this.undoStack);
- }
- 
- undo() {
-   if (!this.undoStack.length) return;
-   this.redoStack.push(this.undoStack.pop());
-   repaintFromSequence(this.undoStack);
- }
- 
- redo() {
-   if (!this.redoStack.length) return;
-   this.undoStack.push(this.redoStack.pop());
-   repaintFromSequence(this.undoStack);
- }
-}`,
-
-            coalesce: `// 合体 (Coalescing)
-class HistoryCoalesce extends HistoryStack {
- constructor(windowMs, distThreshold) {
-   super();
-   this.windowMs = windowMs;
-   this.distThreshold = distThreshold;
-   this._lastTime = 0;
- }
- 
- do(op) {
-   const now = Date.now();
-   const top = this.undoStack[this.undoStack.length - 1];
-   
-   // 同じ属性・時間窓・距離内なら結合
-   if (canCoalesce(top, op, now)) {
-     top.points = top.points.concat(op.points);
-     repaintFromSequence(this.undoStack);
-   } else {
-     super.do(op);
-   }
-   this._lastTime = now;
- }
-}`,
-
-            snapshot: `// スナップショット (ImageData)
-class HistorySnapshot {
- capture() { return ctx.getImageData(0, 0, W, H); }
- restore(img) { 
-   ctx.putImageData(img, 0, 0);
-   // bg同期
-   const p = ctx.getImageData(0, 0, 1, 1).data;
-   bg = {r: p[0], g: p[1], b: p[2]};
- }
- 
- do(op) {
-   const before = this.capture();
-   applyOp(op);
-   const after = this.capture();
-   this.undoStack.push({before, after, op});
- }
- 
- undo() {
-   const s = this.undoStack.pop();
-   this.restore(s.before);
-   this.redoStack.push(s);
- }
-}`,
-
-            replay: `// 差分リプレイ + チェックポイント
-class HistoryReplay {
- do(op) {
-   this.ops.push(op);
-   if (this.ops.length % N === 0) {
-     this.checkpoints.push({idx: this.ops.length, img: capture()});
-   }
- }
- 
- rebuild() {
-   // 最寄りCPから再生
-   const cp = findNearestCheckpoint();
-   if (cp) restore(cp.img);
-   replayFrom(cp.idx);
- }
-}`,
-
-            branch: `// 分岐ツリー
-class HistoryBranch {
- do(op) {
-   const child = new BranchNode(op, this.current);
-   this.current.children.push(child);
-   this.current = child;
-   repaint();
- }
- 
- undo() {
-   this.current = this.current.parent;
-   repaint();
- }
- 
- goto(node) {
-   // LCA経由で移動
-   this.current = node;
-   repaint();
- }
-}`,
-
-            memento: `// Memento/Command ハイブリッド
-// 軽い操作はCommand、重い操作はMemento`,
-
-            cowTiles: `// Copy-on-Write タイル
-// 変更時のみタイルをコピー、未変更は参照共有`,
-
-            dirtyRect: `// Dirty-Rect Snapshot
-// 変更矩形のみ保存してメモリ節約`,
-
-            editScript: `// Edit Script (RLE圧縮)
-// 差分をRun-Length Encodingで圧縮`,
-
-            verLayers: `// 版管理レイヤー
-// 描画層と背景層を独立管理`,
-
-            txn: `// Transaction (ネスト可能)
-// begin/endで複数操作を一つに`,
-
-            bookmark: `// Bookmark/Landmark
-// 重要状態にマークを付けてジャンプ`,
-
-            selective: `// Selective Undo
-// 特定条件の操作のみ選択的に取り消し`,
-
-            ring: `// Ring Buffer
-// 最大容量制限、古い履歴を自動削除`,
-
-            macro: `// Macro Recording
-// 操作列を記録して再生`,
-
-            adaptiveCP: `// Adaptive Checkpoint
-// 負荷に応じてCP間隔を動的調整`,
-
-            lazyReplay: `// Lazy Reapply
-// 描画品質を下げて高速再生`,
-
-            detReplay: `// Deterministic Replay
-// 乱数シード保存で完全再現`,
-
-            zipCP: `// 圧縮チェックポイント
-// WebP/JPEG圧縮でサイズ削減`,
-
-            redoSelect: `// Select-on-Redo
-// Redo時に分岐を選択`,
-
-            persistTree: `// 永続データ構造
-// ノード共有で効率化`,
-
-            ot: `// Operational Transform
-// 同時編集の競合解決`,
-
-            crdt: `// CRDT (最終整合性)
-// LWW + Tombstone で分散編集`,
-
-            attrCoal: `// 属性連動Coalesce
-// 色・サイズ・距離で合体制御`,
-
-            depCoal: `// 依存型Coalesce
-// 消しゴムを直前描画に統合`,
-
-            partial: `// 部分Undo
-// 矩形範囲の選択的取り消し`,
-
-            wal: `// WAL (Write-Ahead Log)
-// localStorage永続化`,
-
-            snapLog: `// Snap+Log 二段永続化
-// スナップショット+差分ログ`,
-
-            vecEdit: `// ベクタ編集用
-// 移動・変形可能な操作`,
-
-            textEdit: `// テキスト編集用
-// テキスト特化の履歴管理`
-        };
-
         function updateCode(kind) {
-            ui.code.textContent = CODE[kind] || '// No code available';
+            const functions = [];
+            for (let c = backend.constructor; c && c !== Function.prototype; c = Object.getPrototypeOf(c)) {
+                functions.unshift(c);
+            }
+            if (kind === 'editScript' || kind === 'zipCP' || kind === 'snapLog') {
+                functions.push(rleEncode, rleDecode);
+            }
+            if (backend instanceof HistoryBranch) functions.push(BranchNode);
+            functions.push(repaintFromSequence, drawOp);
+            const title = ui.algo.selectedOptions[0].textContent;
+            ui.code.textContent = '// ' + title + '\n' + functions.join('\n\n');
         }
 
         // ===== 起動 =====
         function boot() {
             resize();
             setBackend(ui.algo.value);
-            clearCanvas(bg);
 
             // 統計を定期更新
             setInterval(updateStats, 1000);
@@ -2649,6 +2388,35 @@ class HistoryBranch {
 
         // 起動
         boot();
+        // キャンバスの内部寸法は固定し、ウィンドウの変更後も同じ画素と履歴を使う。
+        function fitCanvas() {
+            const box = cv.parentNode;
+            const ratio = Math.min(box.clientWidth / W, box.clientHeight / H);
+            for (const canvas of box.querySelectorAll('canvas')) {
+                canvas.style.width = W * ratio + 'px';
+                canvas.style.height = H * ratio + 'px';
+            }
+        }
+        const settings = document.getElementById('settings');
+        const panel = document.getElementById('left');
+        const settingsLabel = settings.textContent;
+        settings.addEventListener('click', () => {
+            const open = panel.classList.toggle('expanded');
+            settings.setAttribute('aria-expanded', String(open));
+            settings.textContent = open ? '− 設定を閉じる' : settingsLabel;
+            panel.scrollTop = 0;
+        });
+        fitCanvas();
+        new ResizeObserver(fitCanvas).observe(cv.parentNode);
+        document.addEventListener('keydown', e => {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.matches('input,textarea')) return;
+            const key = e.key.toLowerCase();
+            if (key !== 'z' && key !== 'y') return;
+            e.preventDefault();
+            if (activePointer !== null) return;
+            if (key === 'y' || e.shiftKey) ui.redo.click();
+            else ui.undo.click();
+        });
     </script>
 </body>
 
